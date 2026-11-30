@@ -4,6 +4,7 @@ import moment from "moment";
 import Swal from "sweetalert2";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import { ViewAllCourse } from "../../Service/frontend/Course";
 import { ViewAllNotice } from "../../Service/frontend/Notice";
 import { ViewAllEvent } from "../../Service/frontend/Event";
@@ -31,6 +32,23 @@ import {
     FileText,
     ExternalLink
 } from "lucide-react";
+
+const HOME_STRUCTURED_DATA = {
+    "@context": "https://schema.org",
+    "@type": "CollegeOrUniversity",
+    name: "SK College of Technology",
+    alternateName: "SK College",
+    url: "https://sk-college-c7y1.vercel.app/",
+    foundingDate: "2010",
+    description:
+        "SK College of Technology, Jaipur offers quality education, academic programmes, experienced faculty and modern campus facilities.",
+    address: {
+        "@type": "PostalAddress",
+        addressLocality: "Jaipur",
+        addressRegion: "Rajasthan",
+        addressCountry: "IN",
+    },
+};
 
 export default function Home() {
     const navigate = useNavigate();
@@ -221,6 +239,12 @@ export default function Home() {
 
     return (
         <div className="min-h-screen bg-white text-slate-800 font-sans selection:bg-slate-900 selection:text-white">
+            <SEO
+                title="SK College of Technology | Jaipur"
+                description="SK College of Technology, Jaipur offers quality education, academic programmes, experienced faculty and modern campus facilities."
+                path="/"
+                structuredData={HOME_STRUCTURED_DATA}
+            />
             {/* 1. PROFESSIONAL HEADER */}
             <Header />
 

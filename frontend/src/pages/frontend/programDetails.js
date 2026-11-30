@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import { FindOneCourse } from "../../Service/frontend/Course";
 import { useParams, Link } from "react-router-dom";
 import {
@@ -51,6 +52,18 @@ export default function ProgramDetails() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title={
+                    course?.courseName
+                        ? `${course.courseName} | Program Details | SK College of Technology`
+                        : "Program Details | SK College of Technology"
+                }
+                description={
+                    course?.description ||
+                    "View curriculum structure, duration, department affiliation, and admission eligibility for this academic program at SK College of Technology, Jaipur."
+                }
+                path={`/program/${id}`}
+            />
             {/* 1. Header */}
             <Header />
 

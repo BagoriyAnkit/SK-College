@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import { Link } from "react-router-dom";
 import {
     Briefcase,
@@ -77,6 +78,11 @@ export default function Placements() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Training & Placements | SK College of Technology"
+                description="Explore the Training & Placement Cell at SK College of Technology, Jaipur connecting students with corporate recruiters, campus drives, and internships."
+                path="/placements"
+            />
             {/* 1. Header */}
             <Header />
 

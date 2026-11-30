@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, Bell, Calendar, LogOut, ShieldCheck, User, Award } from "lucide-react";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import { getAuthUser, clearAuth } from "../../utils/auth";
 
 export default function PortalFallback() {
@@ -19,6 +20,11 @@ export default function PortalFallback() {
 
     return (
         <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white justify-between">
+            <SEO
+                title="Student Portal | SK College of Technology"
+                description="Authenticated student portal for SK College of Technology."
+                noindex
+            />
             <Header />
 
             <div className="pt-20 md:pt-28 flex-1">

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import {
     GraduationCap,
     Briefcase,
@@ -52,6 +53,19 @@ export default function FacultyDetail() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title={
+                    faculty?.TeacherName
+                        ? `${faculty.TeacherName} | Faculty Profile | SK College of Technology`
+                        : "Faculty Profile | SK College of Technology"
+                }
+                description={
+                    faculty?.TeacherName
+                        ? `Academic profile, department affiliation, and mentoring details for ${faculty.TeacherName} at SK College of Technology, Jaipur.`
+                        : "View faculty qualifications, department affiliation, and academic mentorship details at SK College of Technology, Jaipur."
+                }
+                path={`/faculty/${id}`}
+            />
             {/* 1. Header */}
             <Header />
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import { ViewStaticPageBySlug } from "../../Service/frontend/StaticPage";
 import { Image_url } from "../../config/config";
 import { FileText, ArrowLeft, Award } from "lucide-react";
@@ -31,6 +32,15 @@ const Static = () => {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title={
+                    staticData?.title
+                        ? `${staticData.title} | SK College of Technology`
+                        : "Institutional Information | SK College of Technology"
+                }
+                description="Read official institutional policies, academic guidelines, and campus information from SK College of Technology, Jaipur."
+                path={`/static/${slug}`}
+            />
             {/* 1. Header */}
             <Header />
 

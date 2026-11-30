@@ -5,6 +5,7 @@ import { ForgotPasswordApi } from "../../Service/frontend/Auth";
 import { Mail, ArrowLeft, KeyRound, CheckCircle2, ShieldCheck, GraduationCap, ArrowRight } from "lucide-react";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 
 export default function ForgotPassword() {
     const [email, setEmail] = useState("");
@@ -53,6 +54,11 @@ export default function ForgotPassword() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Reset Password | SK College of Technology"
+                description="Request a password recovery link for your SK College of Technology account."
+                noindex
+            />
             <Header />
 
             <div className="pt-20 md:pt-28 flex-1 flex items-center justify-center py-12 px-4 sm:px-6">

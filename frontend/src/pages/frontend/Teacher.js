@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import {
     GraduationCap,
     Briefcase,
@@ -77,6 +78,11 @@ export default function Faculty() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Faculty Directory | SK College of Technology"
+                description="Meet the professors, lecturers, and academic mentors at SK College of Technology, Jaipur dedicated to guiding students across technical and management disciplines."
+                path="/faculty"
+            />
             {/* 1. Header */}
             <Header />
 

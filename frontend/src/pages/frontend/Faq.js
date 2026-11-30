@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import {
     HelpCircle,
     ChevronDown,
@@ -58,6 +59,11 @@ export default function Faq() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Frequently Asked Questions | SK College of Technology"
+                description="Find answers to common questions about SK College of Technology admissions, degree programs, fee structures, examinations, and campus facilities."
+                path="/faq"
+            />
             {/* 1. Header */}
             <Header />
 

@@ -4,6 +4,7 @@ import { getAuthUser } from "../utils/auth";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
 import Footer from "./Footer";
+import SEO from "./SEO";
 
 export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -20,6 +21,11 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-800 antialiased font-sans">
+      <SEO
+        title="Admin Dashboard | SK College of Technology"
+        description="Administrative management dashboard for SK College of Technology."
+        noindex
+      />
       {/* Dark Navy Sidebar */}
       <Sidebar mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
 

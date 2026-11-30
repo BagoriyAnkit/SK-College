@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import { Link } from "react-router-dom";
 import {
     Building2,
@@ -57,6 +58,11 @@ export default function Department() {
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
             {/* 1. Header */}
+            <SEO
+                title="Academic Departments | SK College of Technology"
+                description="Browse specialized academic departments at SK College of Technology, Jaipur featuring dedicated laboratories, research initiatives, and experienced faculty."
+                path="/department"
+            />
             <Header />
 
             {/* Spacer for Fixed Header */}

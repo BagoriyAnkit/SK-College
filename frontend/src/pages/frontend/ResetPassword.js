@@ -5,6 +5,7 @@ import { VerifyResetTokenApi, ResetPasswordApi } from "../../Service/frontend/Au
 import { Lock, Eye, EyeOff, ShieldCheck, CheckCircle2, AlertCircle, ArrowLeft, KeyRound, ArrowRight } from "lucide-react";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 
 export default function ResetPassword() {
     const { token } = useParams();
@@ -119,6 +120,11 @@ export default function ResetPassword() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Set New Password | SK College of Technology"
+                description="Set a new password for your SK College of Technology portal account."
+                noindex
+            />
             <Header />
 
             <div className="pt-20 md:pt-28 flex-1 flex items-center justify-center py-12 px-4 sm:px-6">

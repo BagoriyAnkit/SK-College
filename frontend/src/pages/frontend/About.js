@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import {
     Target,
     Eye,
@@ -93,6 +94,11 @@ export default function About() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="About Us | SK College of Technology, Jaipur"
+                description="Learn about SK College of Technology in Jaipur, established in 2010, AICTE approved, and committed to technical education, campus excellence, and student mentorship."
+                path="/about"
+            />
             {/* 1. Header */}
             <Header />
 

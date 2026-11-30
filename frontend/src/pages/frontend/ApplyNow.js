@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import {
     User,
     Mail,
@@ -431,6 +432,11 @@ export default function ApplyNow() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Online Admission Application | SK College of Technology"
+                description="Apply online for 2026-27 admissions at SK College of Technology, Jaipur. Review eligibility prerequisites and submit your formal enrollment application."
+                path="/applyNow"
+            />
             {/* 1. Header */}
             <Header />
 

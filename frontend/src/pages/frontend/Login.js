@@ -5,6 +5,7 @@ import { LoginApi } from "../../Service/frontend/Auth";
 import { Mail, Lock, GraduationCap, ShieldCheck, ArrowRight, Award } from "lucide-react";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import { getAuthUser, getRedirectPathForRole } from "../../utils/auth";
 
 export default function Login() {
@@ -87,6 +88,11 @@ export default function Login() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Student & Staff Login | SK College of Technology"
+                description="Sign in to the SK College of Technology student and staff portal."
+                noindex
+            />
             <Header />
 
             <div className="pt-20 md:pt-28 flex-1 flex items-center justify-center py-12 px-4 sm:px-6">

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 
 export default function Contact() {
     const [formData, setFormData] = useState({
@@ -88,6 +89,11 @@ export default function Contact() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Contact Us & Campus Inquiries | SK College of Technology"
+                description="Contact the admissions desk and administrative office at SK College of Technology, Education City, Jaipur or send an online inquiry."
+                path="/contact"
+            />
             {/* 1. Header */}
             <Header />
 

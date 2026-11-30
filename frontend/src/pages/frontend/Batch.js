@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ViewAllBatch } from "../../Service/frontend/Batch";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import {
     GraduationCap,
     Calendar,
@@ -59,6 +60,11 @@ export default function Batch() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Academic Batches & Cohorts | SK College of Technology"
+                description="View active academic batches, session schedules, assigned class mentors, and student cohort capacities at SK College of Technology, Jaipur."
+                path="/batch"
+            />
             {/* 1. Header */}
             <Header />
 

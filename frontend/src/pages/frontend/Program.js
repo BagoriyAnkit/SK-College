@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import {
     GraduationCap,
     BookOpen,
@@ -89,6 +90,11 @@ export default function Programs() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Academic Programs & Courses | SK College of Technology"
+                description="Explore undergraduate and postgraduate degree and diploma programs in engineering, computing, and management offered at SK College of Technology, Jaipur."
+                path="/program"
+            />
             {/* 1. Header */}
             <Header />
 

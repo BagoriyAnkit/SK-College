@@ -2,6 +2,7 @@ import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ShieldAlert, ArrowLeft, LogOut, Home } from "lucide-react";
 import { getAuthUser, clearAuth, getRedirectPathForRole } from "../utils/auth";
+import SEO from "./SEO";
 
 export default function Unauthorized({ currentRole, allowedRoles }) {
   const navigate = useNavigate();
@@ -21,6 +22,11 @@ export default function Unauthorized({ currentRole, allowedRoles }) {
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center p-6">
+      <SEO
+        title="Access Denied | SK College of Technology"
+        description="Access denied for the requested SK College of Technology portal route."
+        noindex
+      />
       <div className="max-w-lg w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-8 text-center">
         <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-red-100 flex items-center justify-center text-red-600">
           <ShieldAlert size={36} />

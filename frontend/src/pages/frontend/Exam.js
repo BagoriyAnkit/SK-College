@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ViewAllExam } from "../../Service/frontend/Exam";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import {
     Calendar,
     FileText,
@@ -56,6 +57,11 @@ export default function Exam() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Examination Schedules & Evaluation | SK College of Technology"
+                description="Check official examination schedules, semester timetable notifications, and assessment guidelines issued by the Controller of Examinations at SK College."
+                path="/exam"
+            />
             {/* 1. Header */}
             <Header />
 

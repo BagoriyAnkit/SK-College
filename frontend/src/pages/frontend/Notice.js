@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import {
     Bell,
     Calendar,
@@ -72,6 +73,11 @@ export default function Notice() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Official Notices & Circulars | SK College of Technology"
+                description="Read official announcements, academic schedules, examination notifications, and registrar circulars for SK College of Technology students and faculty."
+                path="/notice"
+            />
             {/* 1. Header */}
             <Header />
 

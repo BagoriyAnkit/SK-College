@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import { Search as SearchIcon, ArrowRight, BookOpen, GraduationCap, Users, Bell, Calendar } from "lucide-react";
 
 export default function Search() {
@@ -17,6 +18,11 @@ export default function Search() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Search College Portal | SK College of Technology"
+                description="Search academic degree programs, departments, faculty members, official circulars, and campus events across SK College of Technology, Jaipur."
+                path="/search"
+            />
             <Header />
 
             <div className="pt-20 md:pt-28 flex-1">

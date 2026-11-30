@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import SEO from "../../Components/SEO";
 import MemoriesSection from "./Memories";
 import { ViewAllEvent } from "../../Service/frontend/Event";
 import { Image_url, API_url } from "../../config/config";
@@ -129,6 +130,11 @@ export default function Event() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-slate-900 selection:text-white flex flex-col justify-between">
+            <SEO
+                title="Campus Events & Activities | SK College of Technology"
+                description="Stay updated on technical hackathons, conferences, guest lectures, athletic meets, and cultural festivals hosted at SK College of Technology, Jaipur."
+                path="/events"
+            />
             {/* 1. Header */}
             <Header />
 

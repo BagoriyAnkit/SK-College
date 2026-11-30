@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { AdminLoginApi } from '../Service/admin/User';
 import logo from "../assets/SKcollege logo.png";
 import { getAuthUser, getRedirectPathForRole } from "../utils/auth";
+import SEO from "./SEO";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -87,6 +88,11 @@ export default function Login() {
 
   return (
     <div>
+      <SEO
+        title="Admin & Staff Login | SK College of Technology"
+        description="Restricted administrative login for SK College of Technology staff."
+        noindex
+      />
       <div className="login-wrapper">
         <div className="card">
           <div className="flex justify-center mb-4">
