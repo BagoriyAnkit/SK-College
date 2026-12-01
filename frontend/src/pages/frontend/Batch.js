@@ -5,25 +5,49 @@ import Header from "./Header";
 import Footer from "./Footer";
 import SEO from "../../Components/SEO";
 import {
-    GraduationCap,
     Calendar,
     Users,
     UserCheck,
     Search,
     BookOpen,
     Layers,
-    Award,
-    ArrowRight
+    AlertCircle,
+    RefreshCw
 } from "lucide-react";
+
+const getCourseTitle = (batch) => {
+    if (!batch) return "";
+    if (batch.course && typeof batch.course === "object") {
+        return String(batch.course.courseName || "");
+    }
+    if (batch.courseName && typeof batch.courseName === "object") {
+        return String(batch.courseName.courseName || "");
+    }
+    return String(batch.courseName || batch.course || "");
+};
+
+const getTeacherName = (classTeacher) => {
+    if (!classTeacher) return "";
+    if (typeof classTeacher === "object") {
+        return String(classTeacher.TeacherName || classTeacher.name || "");
+    }
+    return String(classTeacher);
+};
 
 export default function Batch() {
     const [batches, setBatches] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [errorMsg, setErrorMsg] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
 
     const getBatches = async () => {
         try {
+            setLoading(true);
+            setErrorMsg("");
             const res = await ViewAllBatch();
+            if (res && res.status === false) {
+                throw new Error(res.message || "Unable to load active batches.");
+            }
             let list = [];
             if (Array.isArray(res?.data)) {
                 list = res.data;
@@ -32,10 +56,15 @@ export default function Batch() {
             } else if (Array.isArray(res)) {
                 list = res;
             }
-            setBatches(list);
+            setBatches(list.filter((b) => b && typeof b === "object"));
         } catch (error) {
             console.error("Error fetching batches:", error);
             setBatches([]);
+            setErrorMsg(
+                error?.response?.data?.message ||
+                error?.message ||
+                "Unable to load active batches right now. Please try again later."
+            );
         } finally {
             setLoading(false);
         }
@@ -46,13 +75,12 @@ export default function Batch() {
     }, []);
 
     const filteredBatches = useMemo(() => {
+        const q = searchQuery.toLowerCase().trim();
         return batches.filter((b) => {
-            const name = (b.batchName || "").toLowerCase();
-            const session = (b.session || "").toLowerCase();
-            const teacher = (b.classTeacher || "").toLowerCase();
-            const course = (b.course?.courseName ||
-                (typeof b.courseName === "object" && b.courseName ? b.courseName.courseName : b.courseName) || "").toLowerCase();
-            const q = searchQuery.toLowerCase().trim();
+            const name = String(b?.batchName || "").toLowerCase();
+            const session = String(b?.session || "").toLowerCase();
+            const teacher = getTeacherName(b?.classTeacher).toLowerCase();
+            const course = getCourseTitle(b).toLowerCase();
 
             return !q || name.includes(q) || session.includes(q) || teacher.includes(q) || course.includes(q);
         });
@@ -146,16 +174,36 @@ export default function Batch() {
                                     </div>
                                 ))}
                             </div>
+                        ) : errorMsg ? (
+                            /* API Error State */
+                            <div className="bg-white rounded-2xl border border-rose-200 p-10 sm:p-12 text-center max-w-md mx-auto shadow-xs">
+                                <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mx-auto mb-4">
+                                    <AlertCircle className="w-7 h-7" />
+                                </div>
+                                <h3 className="text-base font-bold text-slate-900 mb-1">
+                                    Unable to Load Active Batches
+                                </h3>
+                                <p className="text-xs text-slate-500 mb-6">
+                                    {errorMsg}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={getBatches}
+                                    className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-slate-800 transition cursor-pointer"
+                                >
+                                    <RefreshCw className="w-3.5 h-3.5" />
+                                    <span>Retry</span>
+                                </button>
+                            </div>
                         ) : filteredBatches.length > 0 ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                 {filteredBatches.map((batch) => {
-                                    const courseTitle =
-                                        batch.course?.courseName ||
-                                        (typeof batch.courseName === "object" && batch.courseName ? batch.courseName.courseName : batch.courseName);
+                                    const courseTitle = getCourseTitle(batch);
+                                    const teacherName = getTeacherName(batch.classTeacher);
 
                                     return (
                                         <div
-                                            key={batch._id}
+                                            key={batch._id || batch.batchName}
                                             className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition p-6 flex flex-col justify-between group"
                                         >
                                             <div>
@@ -172,7 +220,7 @@ export default function Batch() {
                                                 </div>
 
                                                 <h3 className="text-lg font-bold text-slate-900 tracking-tight leading-snug group-hover:text-blue-900 transition">
-                                                    {batch.batchName}
+                                                    {batch.batchName || "Academic Batch"}
                                                 </h3>
 
                                                 {courseTitle && (
@@ -184,32 +232,32 @@ export default function Batch() {
                                                 {/* Specifications */}
                                                 <div className="mt-5 pt-4 border-t border-slate-100 space-y-2.5 text-xs text-slate-600">
                                                     {batch.session && (
-                                                        <div className="flex items-center justify-between">
-                                                            <span className="flex items-center gap-1.5 text-slate-500">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="flex items-center gap-1.5 text-slate-500 shrink-0">
                                                                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
                                                                 <span>Session</span>
                                                             </span>
-                                                            <span className="font-semibold text-slate-800">{batch.session}</span>
+                                                            <span className="font-semibold text-slate-800 text-right">{String(batch.session)}</span>
                                                         </div>
                                                     )}
 
-                                                    {batch.strength && (
-                                                        <div className="flex items-center justify-between">
-                                                            <span className="flex items-center gap-1.5 text-slate-500">
+                                                    {batch.strength !== undefined && batch.strength !== null && batch.strength !== "" && (
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="flex items-center gap-1.5 text-slate-500 shrink-0">
                                                                 <Users className="w-3.5 h-3.5 text-slate-400" />
                                                                 <span>Batch Capacity</span>
                                                             </span>
-                                                            <span className="font-semibold text-slate-800">{batch.strength} Students</span>
+                                                            <span className="font-semibold text-slate-800 text-right">{batch.strength} Students</span>
                                                         </div>
                                                     )}
 
-                                                    {batch.classTeacher && (
-                                                        <div className="flex items-center justify-between">
-                                                            <span className="flex items-center gap-1.5 text-slate-500">
+                                                    {teacherName && (
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="flex items-center gap-1.5 text-slate-500 shrink-0">
                                                                 <UserCheck className="w-3.5 h-3.5 text-slate-400" />
                                                                 <span>Class Mentor</span>
                                                             </span>
-                                                            <span className="font-semibold text-slate-800">{batch.classTeacher}</span>
+                                                            <span className="font-semibold text-slate-800 text-right">{teacherName}</span>
                                                         </div>
                                                     )}
                                                 </div>
@@ -228,9 +276,29 @@ export default function Batch() {
                                     );
                                 })}
                             </div>
+                        ) : batches.length === 0 ? (
+                            /* Empty State - No Active Batches */
+                            <div className="bg-white rounded-2xl border border-slate-200 p-10 sm:p-12 text-center max-w-md mx-auto">
+                                <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+                                    <Layers className="w-7 h-7" />
+                                </div>
+                                <h3 className="text-base font-bold text-slate-900 mb-1">
+                                    No Active Batches Found
+                                </h3>
+                                <p className="text-xs text-slate-500 mb-6">
+                                    There are currently no active academic batches available. Please check back later or explore our academic programs.
+                                </p>
+                                <Link
+                                    to="/program"
+                                    className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-slate-800 transition"
+                                >
+                                    <BookOpen className="w-3.5 h-3.5" />
+                                    <span>View Programs</span>
+                                </Link>
+                            </div>
                         ) : (
-                            /* Empty State */
-                            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-md mx-auto">
+                            /* Empty State - Search Filter */
+                            <div className="bg-white rounded-2xl border border-slate-200 p-10 sm:p-12 text-center max-w-md mx-auto">
                                 <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
                                     <Layers className="w-7 h-7" />
                                 </div>
@@ -241,8 +309,9 @@ export default function Batch() {
                                     No active cohorts match your search query.
                                 </p>
                                 <button
+                                    type="button"
                                     onClick={() => setSearchQuery("")}
-                                    className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-slate-800 transition"
+                                    className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-slate-800 transition cursor-pointer"
                                 >
                                     Clear Search
                                 </button>
