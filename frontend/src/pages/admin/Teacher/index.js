@@ -38,8 +38,16 @@ export default function TeacherList() {
   const [selectedDept, setSelectedDept] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
 
+  // Role permissions
+  const authUserStr = localStorage.getItem("adminUser") || localStorage.getItem("user");
+  const authUser = authUserStr ? JSON.parse(authUserStr) : null;
+  const userRole = String(authUser?.role || "").toLowerCase();
+  const canManage = userRole === "admin" || userRole === "hod";
+  const isAdmin = userRole === "admin";
+
   // Load departments for filter dropdown
   useEffect(() => {
+    if (!canManage) return;
     const loadDepartments = async () => {
       try {
         const res = await ViewAllDepartment(1, 100);
@@ -54,7 +62,7 @@ export default function TeacherList() {
       }
     };
     loadDepartments();
-  }, []);
+  }, [canManage]);
 
   // Fetch teachers
   useEffect(() => {
@@ -199,13 +207,15 @@ export default function TeacherList() {
           </p>
         </div>
 
-        <Link
-          to="/admin/teacher/add"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Faculty</span>
-        </Link>
+        {canManage && (
+          <Link
+            to="/admin/teacher/add"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Faculty</span>
+          </Link>
+        )}
       </div>
 
       {/* Filter and Search Bar Card */}
@@ -388,13 +398,14 @@ export default function TeacherList() {
                       <td className="px-5 py-3.5 text-center">
                         <button
                           type="button"
-                          onClick={() => handleStatus(t._id)}
-                          title="Click to toggle status"
+                          disabled={!canManage}
+                          onClick={() => canManage && handleStatus(t._id)}
+                          title={canManage ? "Click to toggle status" : "Status"}
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition border ${
                             String(t.status || 'Active').toLowerCase() === "active"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
                               : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"
-                          }`}
+                          } ${!canManage ? "cursor-default" : ""}`}
                         >
                           {String(t.status || 'Active').toLowerCase() === "active" ? (
                             <>
@@ -421,22 +432,26 @@ export default function TeacherList() {
                             <Eye className="w-3.5 h-3.5" />
                           </button>
 
-                          <Link
-                            to={`/admin/teacher/edit/${t._id}`}
-                            state={{ Teacher: t }}
-                            title="Edit Faculty Profile"
-                            className="p-1.5 rounded-lg border border-slate-200 text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </Link>
+                          {canManage && (
+                            <Link
+                              to={`/admin/teacher/edit/${t._id}`}
+                              state={{ Teacher: t }}
+                              title="Edit Faculty Profile"
+                              className="p-1.5 rounded-lg border border-slate-200 text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </Link>
+                          )}
 
-                          <button
-                            onClick={() => handleDelete(t._id, t.TeacherName)}
-                            title="Delete Faculty"
-                            className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              onClick={() => handleDelete(t._id, t.TeacherName)}
+                              title="Delete Faculty"
+                              className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

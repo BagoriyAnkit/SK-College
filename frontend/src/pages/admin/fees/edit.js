@@ -17,8 +17,7 @@ import {
 } from "lucide-react";
 
 import Loader from "../../../Components/Loader";
-import { ViewOneFees, UpdateFees } from "../../../Service/admin/Fees";
-import { ViewAllCourse } from "../../../Service/admin/Course";
+import { ViewOneFees, UpdateFees, GetFeeCourseOptions } from "../../../Service/admin/Fees";
 
 export default function FeesEdit() {
   const { id } = useParams();
@@ -34,7 +33,7 @@ export default function FeesEdit() {
       try {
         const [feeRes, courseRes] = await Promise.all([
           ViewOneFees(id),
-          ViewAllCourse(1, 100).catch(() => ({ data: [] }))
+          GetFeeCourseOptions().catch(() => ({ data: [] }))
         ]);
 
         const feeData = feeRes?.data?.data || feeRes?.data || feeRes || null;

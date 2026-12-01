@@ -42,12 +42,19 @@ export default function Student() {
   const [departmentList, setDepartmentList] = useState([]);
   const [batchList, setBatchList] = useState([]);
 
+  // Role permissions
+  const authUserStr = localStorage.getItem("adminUser") || localStorage.getItem("user");
+  const authUser = authUserStr ? JSON.parse(authUserStr) : null;
+  const userRole = String(authUser?.role || "").toLowerCase();
+  const canManage = userRole === "admin" || userRole === "hod";
+  const isAdmin = userRole === "admin";
+
   // Fetch dropdown metadata once
   useEffect(() => {
     const fetchMetadata = async () => {
       try {
         const [dRes, bRes] = await Promise.all([
-          ViewAllDepartment(1, 100).catch(() => ({ data: [] })),
+          canManage ? ViewAllDepartment(1, 100).catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
           ViewAllBatch(1, 100).catch(() => ({ data: [] }))
         ]);
         setDepartmentList(dRes?.data || []);
@@ -57,7 +64,7 @@ export default function Student() {
       }
     };
     fetchMetadata();
-  }, []);
+  }, [canManage]);
 
   const getStudents = async () => {
     try {
@@ -209,13 +216,15 @@ export default function Student() {
           </p>
         </div>
 
-        <Link
-          to="/admin/Student/add"
-          className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-2xs transition-colors self-start sm:self-auto"
-        >
-          <Plus size={16} />
-          <span>Add New Student</span>
-        </Link>
+        {canManage && (
+          <Link
+            to="/admin/Student/add"
+            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-2xs transition-colors self-start sm:self-auto"
+          >
+            <Plus size={16} />
+            <span>Add New Student</span>
+          </Link>
+        )}
       </div>
 
       {/* Filter & Search Toolbar */}
@@ -453,38 +462,44 @@ export default function Student() {
                             </button>
 
                             {/* Edit Button */}
-                            <Link
-                              to={`/admin/Student/edit/${student._id}`}
-                              state={{ student }}
-                              className="p-1.5 rounded-md hover:bg-slate-100 text-slate-600 hover:text-amber-600 transition"
-                              title="Edit Student"
-                            >
-                              <Edit2 size={15} />
-                            </Link>
+                            {canManage && (
+                              <Link
+                                to={`/admin/Student/edit/${student._id}`}
+                                state={{ student }}
+                                className="p-1.5 rounded-md hover:bg-slate-100 text-slate-600 hover:text-amber-600 transition"
+                                title="Edit Student"
+                              >
+                                <Edit2 size={15} />
+                              </Link>
+                            )}
 
                             {/* Status Toggle Switch */}
-                            <button
-                              type="button"
-                              onClick={() => handleStatus(student._id)}
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded transition ${
-                                student.status === "Active"
-                                  ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                                  : "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
-                              }`}
-                              title="Toggle Account Status"
-                            >
-                              {student.status === "Active" ? "Disable" : "Enable"}
-                            </button>
+                            {canManage && (
+                              <button
+                                type="button"
+                                onClick={() => handleStatus(student._id)}
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded transition ${
+                                  student.status === "Active"
+                                    ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                    : "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
+                                }`}
+                                title="Toggle Account Status"
+                              >
+                                {student.status === "Active" ? "Disable" : "Enable"}
+                              </button>
+                            )}
 
                             {/* Delete Button */}
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(student._id)}
-                              className="p-1.5 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition"
-                              title="Delete Student"
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(student._id)}
+                                className="p-1.5 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition"
+                                title="Delete Student"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

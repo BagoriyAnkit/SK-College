@@ -44,6 +44,12 @@ export default function Course() {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [isViewOpen, setIsViewOpen] = useState(false);
 
+  // Role permissions (Delete is Admin-only on backend)
+  const userStr = localStorage.getItem("adminUser") || localStorage.getItem("user");
+  const user = userStr ? JSON.parse(userStr) : null;
+  const userRole = String(user?.role || "").toLowerCase();
+  const isAdmin = userRole === "admin";
+
   // Load departments for filter dropdown
   useEffect(() => {
     const loadDepartments = async () => {
@@ -429,13 +435,15 @@ export default function Course() {
                             <Edit2 className="w-3.5 h-3.5" />
                           </Link>
 
-                          <button
-                            onClick={() => handleDelete(c._id, c.courseName)}
-                            title="Delete Course"
-                            className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              onClick={() => handleDelete(c._id, c.courseName)}
+                              title="Delete Course"
+                              className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

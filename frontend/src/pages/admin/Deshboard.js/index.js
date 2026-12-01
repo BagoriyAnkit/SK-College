@@ -725,7 +725,6 @@ export default function Dashboard() {
       totalTransactions: 0
     };
     const recentTransactions = stats?.recentTransactions || [];
-    const admissions = stats?.admissions || { total: 0, pending: 0, approved: 0 };
 
     return (
       <div className="space-y-6">
@@ -892,33 +891,6 @@ export default function Dashboard() {
                 )}
               </tbody>
             </table>
-          </div>
-        </div>
-
-        {/* Admissions Overview for Fee Verification */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h3 className="font-bold text-slate-800 text-sm">Admission Applications Overview</h3>
-              <p className="text-xs text-slate-500">Applications pending fee verification and enrollment</p>
-            </div>
-            <Link to="/admin/addmissions" className="text-xs font-semibold text-blue-600 hover:text-blue-800">
-              Manage Admissions &rarr;
-            </Link>
-          </div>
-          <div className="grid grid-cols-3 gap-3.5 text-center">
-            <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
-              <span className="text-xs text-slate-500 block">Total Applications</span>
-              <span className="text-xl font-bold text-slate-800 mt-0.5 block">{admissions.total}</span>
-            </div>
-            <div className="p-3.5 bg-amber-50 rounded-lg border border-amber-100">
-              <span className="text-xs text-amber-700 block">Pending Verification</span>
-              <span className="text-xl font-bold text-amber-800 mt-0.5 block">{admissions.pending}</span>
-            </div>
-            <div className="p-3.5 bg-emerald-50 rounded-lg border border-emerald-100">
-              <span className="text-xs text-emerald-700 block">Approved Admissions</span>
-              <span className="text-xl font-bold text-emerald-800 mt-0.5 block">{admissions.approved}</span>
-            </div>
           </div>
         </div>
       </div>

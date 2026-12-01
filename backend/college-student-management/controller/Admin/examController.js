@@ -4,6 +4,20 @@ const marksModel = require("../../model/admin/marks");
 const courseModel = require("../../model/admin/course");
 const batchModel = require("../../model/admin/batch");
 const studentModel = require("../../model/admin/student");
+const {
+  getNormalizedRole,
+  sameId,
+  resolveHodScope,
+  hodOwnsExam,
+  hodOwnsStudent,
+  hodOwnsBatch,
+  resolveTeacherScope,
+  teacherOwnsExam,
+  teacherOwnsStudent,
+  teacherOwnsBatch,
+  resolveStudentForUser,
+  buildScopedExamFilter,
+} = require("../../utils/rbacScope");
 
 /**
  * Resolves Course and Batch ObjectId references and human-readable names.
@@ -192,6 +206,27 @@ const addExam = async (req, res) => {
       req.body.batch || req.body.batchId || req.body.batchName || req.body.ClassId
     );
 
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsExam(scope, { course: courseId, courseName, batch: batchId, batchName })) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: You can only schedule exams for your assigned department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsExam(scope, { batch: batchId, batchName, ClassId: req.body.ClassId })) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: You can only schedule exams for your assigned classes",
+        });
+      }
+    }
+
     const examData = await examModel.create({
       examName: rawExamName.trim(),
       ExamName: rawExamName.trim(),
@@ -254,6 +289,27 @@ const findExam = async (req, res) => {
       });
     }
 
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsExam(scope, examData)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsExam(scope, examData)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam is not for your assigned class",
+        });
+      }
+    }
+
     const marksCount = await marksModel.countDocuments({ exam: id });
     const resultObj = examData.toObject();
     resultObj.marksCount = marksCount;
@@ -289,6 +345,29 @@ const updateExam = async (req, res) => {
       });
     }
 
+    const role = getNormalizedRole(req);
+    let hodScope = null;
+    let teacherScope = null;
+    if (role === "hod") {
+      hodScope = await resolveHodScope(req.user);
+      if (!hodOwnsExam(hodScope, existingExam)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      teacherScope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsExam(teacherScope, existingExam)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam is not for your assigned class",
+        });
+      }
+    }
+
     const rawExamName = req.body.examName || req.body.ExamName;
     if (rawExamName) {
       existingExam.examName = rawExamName.trim();
@@ -303,6 +382,20 @@ const updateExam = async (req, res) => {
         req.body.course || req.body.courseId || req.body.courseName || existingExam.course,
         req.body.batch || req.body.batchId || req.body.batchName || req.body.ClassId || existingExam.batch
       );
+      if (role === "hod" && !hodOwnsExam(hodScope, { course: courseId, courseName, batch: batchId, batchName })) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Cannot move exam outside your department",
+        });
+      }
+      if (role === "teacher" && !teacherOwnsExam(teacherScope, { batch: batchId, batchName })) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Cannot move exam to another teacher's class",
+        });
+      }
       if (courseId) existingExam.course = courseId;
       if (courseName) existingExam.courseName = courseName;
       if (batchId) existingExam.batch = batchId;
@@ -376,15 +469,38 @@ const updateExam = async (req, res) => {
 const deleteExam = async (req, res) => {
   try {
     const { id } = req.params;
-    const examData = await examModel.findByIdAndDelete(id);
+    const existingExam = await examModel.findById(id);
 
-    if (!examData) {
+    if (!existingExam) {
       return res.status(404).json({
         status: false,
         statusCode: 404,
         message: "Exam not found"
       });
     }
+
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsExam(scope, existingExam)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsExam(scope, existingExam)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam is not for your assigned class",
+        });
+      }
+    }
+
+    const examData = await examModel.findByIdAndDelete(id);
 
     // Cascade delete any marks linked to this exam
     await marksModel.deleteMany({ exam: id });
@@ -413,9 +529,11 @@ const viewAllExam = async (req, res) => {
     const limit = parseInt(req.query.limit, 10) || 10;
     const skip = (page - 1) * limit;
 
-    const total = await examModel.countDocuments();
+    const filter = await buildScopedExamFilter(getNormalizedRole(req), req.user);
+
+    const total = await examModel.countDocuments(filter);
     const exams = await examModel
-      .find()
+      .find(filter)
       .populate("course", "courseName courseCode duration")
       .populate("batch", "batchName session strength")
       .sort({ examDate: -1, createdAt: -1 })
@@ -555,6 +673,27 @@ const addMarks = async (req, res) => {
       });
     }
 
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsExam(scope, examDoc) || !hodOwnsStudent(scope, studentDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: You can only enter marks for students and exams in your department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsExam(scope, examDoc) || !teacherOwnsStudent(scope, studentDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: You can only enter marks for exams and students in your assigned classes",
+        });
+      }
+    }
+
     // 5. Prevent duplicate marks entries for the same student and exam
     const existingMarks = await marksModel.findOne({
       exam: examDoc._id,
@@ -636,6 +775,30 @@ const updateMarks = async (req, res) => {
     }
 
     const examDoc = await examModel.findById(markDoc.exam);
+    const studentDoc = await studentModel.findById(markDoc.student);
+
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      const ownsTarget = (examDoc && hodOwnsExam(scope, examDoc)) || (studentDoc && hodOwnsStudent(scope, studentDoc));
+      if (!ownsTarget) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Marks record belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!examDoc || !teacherOwnsExam(scope, examDoc) || (studentDoc && !teacherOwnsStudent(scope, studentDoc))) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Marks record is not in your assigned classes",
+        });
+      }
+    }
+
     const maxMarks = Number(req.body.maxMarks || (examDoc ? (examDoc.maxMarks || examDoc.MaxMarks) : markDoc.maxMarks));
 
     if (req.body.marksObtained !== undefined) {
@@ -728,6 +891,27 @@ const getExamMarks = async (req, res) => {
       });
     }
 
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsExam(scope, examDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsExam(scope, examDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam is not in your assigned classes",
+        });
+      }
+    }
+
     const marksList = await marksModel
       .find({ exam: examId })
       .populate("student", "StudentName email rollNumber Phonenumber Course Batch")
@@ -804,15 +988,43 @@ const getExamMarks = async (req, res) => {
 const deleteMarks = async (req, res) => {
   try {
     const marksId = req.params.marksId || req.params.id;
-    const deleted = await marksModel.findByIdAndDelete(marksId);
+    const markDoc = await marksModel.findById(marksId);
 
-    if (!deleted) {
+    if (!markDoc) {
       return res.status(404).json({
         status: false,
         statusCode: 404,
         message: "Marks record not found"
       });
     }
+
+    const role = getNormalizedRole(req);
+    if (role === "hod" || role === "teacher") {
+      const examDoc = await examModel.findById(markDoc.exam);
+      const studentDoc = await studentModel.findById(markDoc.student);
+      if (role === "hod") {
+        const scope = await resolveHodScope(req.user);
+        const ownsTarget = (examDoc && hodOwnsExam(scope, examDoc)) || (studentDoc && hodOwnsStudent(scope, studentDoc));
+        if (!ownsTarget) {
+          return res.status(403).json({
+            status: false,
+            statusCode: 403,
+            message: "Access denied: Marks record belongs to another department",
+          });
+        }
+      } else {
+        const scope = await resolveTeacherScope(req.user);
+        if (!examDoc || !teacherOwnsExam(scope, examDoc) || (studentDoc && !teacherOwnsStudent(scope, studentDoc))) {
+          return res.status(403).json({
+            status: false,
+            statusCode: 403,
+            message: "Access denied: Marks record is not in your assigned classes",
+          });
+        }
+      }
+    }
+
+    const deleted = await marksModel.findByIdAndDelete(marksId);
 
     return res.status(200).json({
       status: true,
@@ -835,6 +1047,45 @@ const deleteMarks = async (req, res) => {
 const getStudentMarks = async (req, res) => {
   try {
     const { studentId } = req.params;
+    const studentDoc = await studentModel.findById(studentId);
+    if (!studentDoc) {
+      return res.status(404).json({
+        status: false,
+        statusCode: 404,
+        message: "Student not found"
+      });
+    }
+
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsStudent(scope, studentDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Student belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsStudent(scope, studentDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Student is not in your assigned classes",
+        });
+      }
+    } else if (role === "student") {
+      const ownStudent = await resolveStudentForUser(req.user);
+      if (!ownStudent || !sameId(studentDoc._id, ownStudent._id)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: You can only view your own marks",
+        });
+      }
+    }
+
     const marksList = await marksModel
       .find({ student: studentId })
       .populate("exam", "examName examType subject maxMarks minMarks examDate")
@@ -882,6 +1133,36 @@ const getStudentMarksheet = async (req, res) => {
         statusCode: 404,
         message: "Student record not found"
       });
+    }
+
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsStudent(scope, studentDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Student belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsStudent(scope, studentDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Student is not in your assigned classes",
+        });
+      }
+    } else if (role === "student") {
+      const ownStudent = await resolveStudentForUser(req.user);
+      if (!ownStudent || !sameId(studentDoc._id, ownStudent._id)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: You can only view your own marksheet",
+        });
+      }
     }
 
     // Optional query filters: batchId, academicYear, examType
@@ -1021,6 +1302,27 @@ const getBatchResults = async (req, res) => {
         statusCode: 404,
         message: "Batch not found"
       });
+    }
+
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsBatch(scope, batchDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Batch belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsBatch(scope, batchDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Batch is not assigned to you",
+        });
+      }
     }
 
     // Optional filters: examType, academicYear
@@ -1201,5 +1503,6 @@ module.exports = {
   deleteMarks,
   getStudentMarks,
   getStudentMarksheet,
-  getBatchResults
+  getBatchResults,
+  calculateAggregateResult
 };

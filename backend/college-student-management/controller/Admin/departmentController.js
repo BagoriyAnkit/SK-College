@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const department = require("../../model/admin/department");
 const Faculty = require("../../model/admin/faculty");
+const { getNormalizedRole, resolveHodScope, sameId } = require("../../utils/rbacScope");
 
 // Helper to resolve faculty reference from either ObjectId, name string, or object
 const resolveFacultyId = async (input) => {
@@ -95,6 +96,17 @@ const findDepartment = async (req, res) => {
             });
         }
 
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!scope.deptId || !sameId(departmentData._id, scope.deptId)) {
+                return res.status(403).json({
+                    status: false,
+                    statusCode: 403,
+                    message: "Access forbidden: You can only view your assigned department"
+                });
+            }
+        }
+
         res.status(200).json({
             status: true,
             statusCode: 200,
@@ -115,6 +127,14 @@ const findDepartment = async (req, res) => {
 // Update Department
 const updateDepartment = async (req, res) => {
     try {
+        if (getNormalizedRole(req) !== "admin") {
+            return res.status(403).json({
+                status: false,
+                statusCode: 403,
+                message: "Access forbidden: Only administrators can update departments"
+            });
+        }
+
         const { id } = req.params;
         const updateData = { ...req.body };
 
@@ -161,6 +181,14 @@ const updateDepartment = async (req, res) => {
 // Delete Department
 const deleteDepartment = async (req, res) => {
     try {
+        if (getNormalizedRole(req) !== "admin") {
+            return res.status(403).json({
+                status: false,
+                statusCode: 403,
+                message: "Access forbidden: Only administrators can delete departments"
+            });
+        }
+
         const { id } = req.params;
 
         const departmentData = await department.findByIdAndDelete(id);
@@ -205,10 +233,16 @@ const viewAllDepartment = async (req, res) => {
 
         const skip = (page - 1) * limit;
 
-        const totalDepartment = await department.countDocuments();
+        let filter = {};
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            filter = scope.deptId ? { _id: scope.deptId } : { _id: null };
+        }
+
+        const totalDepartment = await department.countDocuments(filter);
 
         const departmentData = await department
-            .find()
+            .find(filter)
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
@@ -241,6 +275,14 @@ const viewAllDepartment = async (req, res) => {
 // Update Status
 const updateStatus = async (req, res) => {
     try {
+        if (getNormalizedRole(req) !== "admin") {
+            return res.status(403).json({
+                status: false,
+                statusCode: 403,
+                message: "Access forbidden: Only administrators can update department status"
+            });
+        }
+
         const { id } = req.params;
 
         const departmentData = await department.findById(id);

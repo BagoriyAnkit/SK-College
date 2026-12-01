@@ -1,15 +1,37 @@
 const course = require('../../model/admin/course');
 const Batch = require('../../model/admin/batch');
 const Student = require('../../model/admin/student');
+const {
+  getNormalizedRole,
+  escapeRegex,
+  resolveHodScope,
+  hodOwnsCourse,
+} = require('../../utils/rbacScope');
 
 const viewAllCourse = async (req, res) => {
   try {
     const { page, limit } = req.query;
 
-    // Website call (without pagination)
+    let filter = {};
+    if (req.user && getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!scope.deptId) {
+        filter = { _id: null };
+      } else {
+        filter = {
+          $or: [
+            { department: scope.deptName },
+            { department: new RegExp(`^${escapeRegex(scope.deptName)}$`, "i") },
+            { department: String(scope.deptId) },
+          ],
+        };
+      }
+    }
+
+    // Website / dropdown call (without pagination)
     if (!page && !limit) {
       const courseData = await course
-        .find({ status: "Active" })
+        .find({ status: "Active", ...filter })
         .sort({ createdAt: -1 });
 
       return res.status(200).json({
@@ -23,10 +45,10 @@ const viewAllCourse = async (req, res) => {
     const perPage = parseInt(limit) || 10;
     const skip = (currentPage - 1) * perPage;
 
-    const totalCourse = await course.countDocuments();
+    const totalCourse = await course.countDocuments(filter);
 
     const courseData = await course
-      .find()
+      .find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(perPage);
@@ -75,7 +97,29 @@ const addCourse = async (req, res) => {
       });
     }
 
-    const courseData = await course.create(req.body);
+    const coursePayload = { ...req.body };
+    if (getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!scope.deptId) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: No department assigned to this HOD account",
+        });
+      }
+      if (coursePayload.department && !hodOwnsCourse(scope, { department: coursePayload.department })) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: You can only add courses to your assigned department",
+        });
+      }
+      if (!coursePayload.department) {
+        coursePayload.department = scope.deptName;
+      }
+    }
+
+    const courseData = await course.create(coursePayload);
     res.status(201).json({
       status: true,
       statusCode: 201,
@@ -104,6 +148,24 @@ const updateCourse = async (req, res) => {
         statusCode: 404,
         message: "Course not found"
       });
+    }
+
+    if (getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsCourse(scope, existingCourse)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Course belongs to another department",
+        });
+      }
+      if (updateData.department && !hodOwnsCourse(scope, { department: updateData.department })) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Cannot move course to another department",
+        });
+      }
     }
 
     // Check name collision with another course
@@ -165,6 +227,17 @@ const deleteCourse = async (req, res) => {
       });
     }
 
+    if (getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsCourse(scope, courseDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Course belongs to another department",
+        });
+      }
+    }
+
     // Referential integrity check: check if batches are assigned to this course
     const assignedBatches = await Batch.countDocuments({
       $or: [{ course: id }, { courseName: courseDoc.courseName }]
@@ -220,6 +293,17 @@ const findcourse = async (req, res) => {
       });
     }
 
+    if (getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsCourse(scope, courseData)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Course belongs to another department",
+        });
+      }
+    }
+
     res.status(200).json({
       status: true,
       statusCode: 200,
@@ -248,6 +332,17 @@ const updateStatus = async (req, res) => {
         statusCode: 404,
         message: "course not found",
       });
+    }
+
+    if (getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsCourse(scope, courseData)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Course belongs to another department",
+        });
+      }
     }
 
     // Toggle Status

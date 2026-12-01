@@ -33,6 +33,12 @@ export default function EventList() {
     const [detailsOpen, setDetailsOpen] = useState(false);
     const [selectedEvent, setSelectedEvent] = useState(null);
 
+    // Role permissions
+    const authUserStr = localStorage.getItem("adminUser") || localStorage.getItem("user");
+    const authUser = authUserStr ? JSON.parse(authUserStr) : null;
+    const userRole = String(authUser?.role || "").toLowerCase();
+    const isAdmin = userRole === "admin";
+
     const getEvents = async () => {
         try {
             setLoading(true);
@@ -421,14 +427,16 @@ export default function EventList() {
                                                                 <FaEdit className="text-sm" />
                                                             </Link>
 
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleDelete(item._id)}
-                                                                className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition"
-                                                                title="Delete Event"
-                                                            >
-                                                                <FaTrash className="text-sm" />
-                                                            </button>
+                                                            {isAdmin && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDelete(item._id)}
+                                                                    className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition"
+                                                                    title="Delete Event"
+                                                                >
+                                                                    <FaTrash className="text-sm" />
+                                                                </button>
+                                                            )}
                                                         </div>
                                                     </td>
                                                 </tr>

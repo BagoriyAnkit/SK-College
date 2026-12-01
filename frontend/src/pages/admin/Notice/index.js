@@ -35,6 +35,13 @@ export default function NoticeList() {
     const [detailsOpen, setDetailsOpen] = useState(false);
     const [selectedNotice, setSelectedNotice] = useState(null);
 
+    // Role permissions
+    const authUserStr = localStorage.getItem("adminUser") || localStorage.getItem("user");
+    const authUser = authUserStr ? JSON.parse(authUserStr) : null;
+    const userRole = String(authUser?.role || "").toLowerCase();
+    const canManage = userRole === "admin" || userRole === "hod";
+    const isAdmin = userRole === "admin";
+
     const getNotices = async () => {
         try {
             setLoading(true);
@@ -169,15 +176,17 @@ export default function NoticeList() {
                     </p>
                 </div>
 
-                <div className="flex items-center gap-3">
-                    <Link
-                        to="/admin/notice/add"
-                        className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-lg text-xs shadow-sm transition"
-                    >
-                        <FaPlus className="text-xs" />
-                        <span>Add Notice</span>
-                    </Link>
-                </div>
+                {canManage && (
+                    <div className="flex items-center gap-3">
+                        <Link
+                            to="/admin/notice/add"
+                            className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-lg text-xs shadow-sm transition"
+                        >
+                            <FaPlus className="text-xs" />
+                            <span>Add Notice</span>
+                        </Link>
+                    </div>
+                )}
             </div>
 
             {/* Quick Metrics Cards */}
@@ -384,23 +393,27 @@ export default function NoticeList() {
                                                             <FaEye className="text-sm" />
                                                         </button>
 
-                                                        <Link
-                                                            to={`/admin/notice/edit/${item._id}`}
-                                                            state={{ notice: item }}
-                                                            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition"
-                                                            title="Edit Notice"
-                                                        >
-                                                            <FaEdit className="text-sm" />
-                                                        </Link>
+                                                        {canManage && (
+                                                            <Link
+                                                                to={`/admin/notice/edit/${item._id}`}
+                                                                state={{ notice: item }}
+                                                                className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition"
+                                                                title="Edit Notice"
+                                                            >
+                                                                <FaEdit className="text-sm" />
+                                                            </Link>
+                                                        )}
 
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDelete(item._id)}
-                                                            className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition"
-                                                            title="Delete Notice"
-                                                        >
-                                                            <FaTrash className="text-sm" />
-                                                        </button>
+                                                        {isAdmin && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDelete(item._id)}
+                                                                className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition"
+                                                                title="Delete Notice"
+                                                            >
+                                                                <FaTrash className="text-sm" />
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>

@@ -41,6 +41,12 @@ export default function DepartmentList() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
+  // Role permissions (Admin only can create/edit/delete departments; HOD is read-only)
+  const authUserStr = localStorage.getItem("adminUser") || localStorage.getItem("user");
+  const authUser = authUserStr ? JSON.parse(authUserStr) : null;
+  const userRole = String(authUser?.role || "").toLowerCase();
+  const isAdmin = userRole === "admin";
+
   const getDepartments = async () => {
     try {
       setLoading(true);
@@ -184,13 +190,15 @@ export default function DepartmentList() {
           </p>
         </div>
 
-        <Link
-          to="/admin/department/Add"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Department</span>
-        </Link>
+        {isAdmin && (
+          <Link
+            to="/admin/department/Add"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Department</span>
+          </Link>
+        )}
       </div>
 
       {/* Filter and Search Bar Card */}
@@ -341,13 +349,14 @@ export default function DepartmentList() {
                       <td className="px-5 py-3.5 text-center">
                         <button
                           type="button"
-                          onClick={() => handleStatus(item._id)}
-                          title="Click to toggle department status"
+                          disabled={!isAdmin}
+                          onClick={() => isAdmin && handleStatus(item._id)}
+                          title={isAdmin ? "Click to toggle department status" : "Department Status"}
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition border ${
                             isActive
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
                               : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"
-                          }`}
+                          } ${!isAdmin ? "cursor-default" : ""}`}
                         >
                           {isActive ? (
                             <>
@@ -374,22 +383,26 @@ export default function DepartmentList() {
                             <Eye className="w-3.5 h-3.5" />
                           </button>
 
-                          <Link
-                            to={`/admin/department/edit/${item._id}`}
-                            state={{ department: item }}
-                            title="Edit Department"
-                            className="p-1.5 rounded-lg border border-slate-200 text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </Link>
+                          {isAdmin && (
+                            <Link
+                              to={`/admin/department/edit/${item._id}`}
+                              state={{ department: item }}
+                              title="Edit Department"
+                              className="p-1.5 rounded-lg border border-slate-200 text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </Link>
+                          )}
 
-                          <button
-                            onClick={() => handleDelete(item._id, item.DepartmentName)}
-                            title="Delete Department"
-                            className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              onClick={() => handleDelete(item._id, item.DepartmentName)}
+                              title="Delete Department"
+                              className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

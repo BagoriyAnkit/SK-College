@@ -3,6 +3,14 @@ const Batch = require("../../model/admin/batch");
 const Course = require("../../model/admin/course");
 const Faculty = require("../../model/admin/faculty");
 const Student = require("../../model/admin/student");
+const {
+  getNormalizedRole,
+  sameId,
+  resolveHodScope,
+  hodOwnsBatch,
+  resolveTeacherScope,
+  teacherOwnsBatch,
+} = require("../../utils/rbacScope");
 
 // Helper to resolve and verify existing course
 const resolveCourse = async (input) => {
@@ -60,7 +68,28 @@ const resolveClassTeacher = async (input) => {
 
 const viewAll = async (req, res) => {
   try {
-    const batchData = await Batch.find()
+    let filter = {};
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!scope.deptId) {
+        filter = { _id: null };
+      } else {
+        filter = {
+          $or: [
+            { course: { $in: scope.courseIds } },
+            { courseName: { $in: scope.courseNames } },
+          ],
+        };
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      filter = scope.facultyRecord
+        ? { classTeacher: scope.facultyRecord._id }
+        : { _id: null };
+    }
+
+    const batchData = await Batch.find(filter)
       .populate("course", "courseName courseCode duration totalSemester department status")
       .populate("classTeacher", "TeacherName Email PhoneNumber Department Qualification Experience status")
       .sort({ createdAt: -1 });
@@ -122,6 +151,23 @@ const addBatch = async (req, res) => {
       });
     }
 
+    if (getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      const courseInDept =
+        scope.deptId &&
+        (scope.courseIds.some((cid) => sameId(cid, resolvedCourse.courseId)) ||
+          scope.courseNames.some(
+            (cn) => cn.toLowerCase() === String(resolvedCourse.courseName || "").toLowerCase()
+          ));
+      if (!courseInDept) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Selected course does not belong to your department",
+        });
+      }
+    }
+
     const teacherId = await resolveClassTeacher(req.body.classTeacher);
 
     const payload = {
@@ -168,6 +214,27 @@ const findBatch = async (req, res) => {
       });
     }
 
+    const role = getNormalizedRole(req);
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsBatch(scope, batchData)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Batch belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsBatch(scope, batchData)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Batch is not assigned to you",
+        });
+      }
+    }
+
     res.status(200).json({
       status: true,
       statusCode: 200,
@@ -187,11 +254,21 @@ const findBatch = async (req, res) => {
 const updateBatch = async (req, res) => {
   try {
     const { id } = req.params;
+    const existingBatch = await Batch.findById(id);
+    if (!existingBatch) {
+      return res.status(404).json({
+        status: false,
+        statusCode: 404,
+        message: "Batch not found"
+      });
+    }
+
     const updateData = { ...req.body };
 
+    let resolvedCourse = null;
     const courseInput = updateData.course !== undefined ? updateData.course : (updateData.courseId !== undefined ? updateData.courseId : updateData.courseName);
     if (courseInput !== undefined && courseInput !== "") {
-      const resolvedCourse = await resolveCourse(courseInput);
+      resolvedCourse = await resolveCourse(courseInput);
       if (resolvedCourse.notFound) {
         return res.status(400).json({
           status: false,
@@ -201,6 +278,32 @@ const updateBatch = async (req, res) => {
       }
       updateData.course = resolvedCourse.courseId;
       updateData.courseName = resolvedCourse.courseName;
+    }
+
+    if (getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsBatch(scope, existingBatch)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Batch belongs to another department",
+        });
+      }
+      if (resolvedCourse) {
+        const courseInDept =
+          scope.deptId &&
+          (scope.courseIds.some((cid) => sameId(cid, resolvedCourse.courseId)) ||
+            scope.courseNames.some(
+              (cn) => cn.toLowerCase() === String(resolvedCourse.courseName || "").toLowerCase()
+            ));
+        if (!courseInDept) {
+          return res.status(403).json({
+            status: false,
+            statusCode: 403,
+            message: "Access denied: Cannot assign batch to a course outside your department",
+          });
+        }
+      }
     }
 
     if (updateData.classTeacher !== undefined && updateData.classTeacher !== "") {
@@ -239,6 +342,25 @@ const updateBatch = async (req, res) => {
 const deleteBatch = async (req, res) => {
   try {
     const { id } = req.params;
+    const existingBatch = await Batch.findById(id);
+    if (!existingBatch) {
+      return res.status(404).json({
+        status: false,
+        statusCode: 404,
+        message: "Batch not found"
+      });
+    }
+
+    if (getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsBatch(scope, existingBatch)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Batch belongs to another department",
+        });
+      }
+    }
 
     // Referential integrity check: check if any students are enrolled in this batch
     const enrolledStudents = await Student.countDocuments({ batch: id });
@@ -295,6 +417,17 @@ const updateStatus = async (req, res) => {
         statusCode: 404,
         message: "Batch not found"
       });
+    }
+
+    if (getNormalizedRole(req) === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsBatch(scope, batchData)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Batch belongs to another department",
+        });
+      }
     }
 
     // Toggle boolean status (true <-> false)

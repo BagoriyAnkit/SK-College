@@ -53,6 +53,7 @@ export default function PlacementList() {
   const user = userStr ? JSON.parse(userStr) : null;
   const userRole = String(user?.role || "").toLowerCase();
   const canManage = userRole === "admin" || userRole === "hod";
+  const isAdmin = userRole === "admin";
 
   const fetchPlacements = async () => {
     try {
@@ -533,7 +534,7 @@ export default function PlacementList() {
                         )}
 
                         {/* Delete */}
-                        {canManage && (
+                        {isAdmin && (
                           <button
                             onClick={() =>
                               handleDelete(item._id, item.StudentName, item.CompanyName)

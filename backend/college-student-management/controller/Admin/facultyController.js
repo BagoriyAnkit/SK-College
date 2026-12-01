@@ -1,6 +1,14 @@
 const mongoose = require("mongoose");
 const faculty = require("../../model/admin/faculty");
 const department = require("../../model/admin/department");
+const {
+    getNormalizedRole,
+    sameId,
+    escapeRegex,
+    resolveFacultyForUser,
+    resolveHodScope,
+    hodOwnsFaculty,
+} = require("../../utils/rbacScope");
 
 // Helper to resolve department reference from either ObjectId, name string, or object
 const resolveDepartmentId = async (input) => {
@@ -52,7 +60,33 @@ const addfaculty = async (req, res) => {
         }
 
         const deptInput = req.body.department || req.body.Department || req.body.departmentId;
-        const { departmentId, departmentName } = await resolveDepartmentId(deptInput);
+        let { departmentId, departmentName } = await resolveDepartmentId(deptInput);
+
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!scope.deptId) {
+                return res.status(403).json({
+                    status: false,
+                    statusCode: 403,
+                    message: "Access denied: No department assigned to this HOD account",
+                });
+            }
+            const submittedDeptName = String(departmentName || req.body.Department || "").trim().toLowerCase();
+            if (
+                (departmentId && !sameId(departmentId, scope.deptId)) ||
+                (!departmentId && submittedDeptName && submittedDeptName !== String(scope.deptName || "").toLowerCase())
+            ) {
+                return res.status(403).json({
+                    status: false,
+                    statusCode: 403,
+                    message: "Access denied: You can only add faculty to your assigned department",
+                });
+            }
+            if (!departmentId) {
+                departmentId = scope.deptId;
+                departmentName = scope.deptName;
+            }
+        }
 
         const payload = {
             ...req.body,
@@ -95,6 +129,28 @@ const findFaculty = async (req, res) => {
                 message: "Faculty not found"
             });
         }
+
+        const role = getNormalizedRole(req);
+        if (role === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsFaculty(scope, facultyData)) {
+                return res.status(403).json({
+                    status: false,
+                    statusCode: 403,
+                    message: "Access denied: Faculty belongs to another department",
+                });
+            }
+        } else if (role === "teacher") {
+            const ownFaculty = await resolveFacultyForUser(req.user);
+            if (!ownFaculty || !sameId(facultyData._id, ownFaculty._id)) {
+                return res.status(403).json({
+                    status: false,
+                    statusCode: 403,
+                    message: "Access denied: Teachers can only view their own faculty profile",
+                });
+            }
+        }
+
         res.status(200).json({
             status: true,
             statusCode: 200,
@@ -114,6 +170,15 @@ const findFaculty = async (req, res) => {
 const updateFaculty = async (req, res) => {
     try {
         const { id } = req.params;
+        const existingFaculty = await faculty.findById(id);
+        if (!existingFaculty) {
+            return res.status(404).json({
+                status: false,
+                statusCode: 404,
+                message: "Faculty not found"
+            });
+        }
+
         const updateData = { ...req.body };
 
         const deptInput = updateData.department !== undefined ? updateData.department : (updateData.Department !== undefined ? updateData.Department : updateData.departmentId);
@@ -122,6 +187,30 @@ const updateFaculty = async (req, res) => {
             updateData.department = departmentId;
             if (departmentName) {
                 updateData.Department = departmentName;
+            }
+        }
+
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsFaculty(scope, existingFaculty)) {
+                return res.status(403).json({
+                    status: false,
+                    statusCode: 403,
+                    message: "Access denied: Faculty belongs to another department",
+                });
+            }
+            if (deptInput !== undefined) {
+                const newDeptName = String(updateData.Department || "").trim().toLowerCase();
+                if (
+                    (updateData.department && !sameId(updateData.department, scope.deptId)) ||
+                    (!updateData.department && newDeptName && newDeptName !== String(scope.deptName || "").toLowerCase())
+                ) {
+                    return res.status(403).json({
+                        status: false,
+                        statusCode: 403,
+                        message: "Access denied: Cannot transfer faculty to another department",
+                    });
+                }
             }
         }
 
@@ -163,6 +252,25 @@ const updateFaculty = async (req, res) => {
 const deleteFaculty = async (req, res) => {
     try {
         const { id } = req.params;
+        const existingFaculty = await faculty.findById(id);
+        if (!existingFaculty) {
+            return res.status(404).json({
+                status: false,
+                statusCode: 404,
+                message: "Faculty not found",
+            });
+        }
+
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsFaculty(scope, existingFaculty)) {
+                return res.status(403).json({
+                    status: false,
+                    statusCode: 403,
+                    message: "Access denied: Faculty belongs to another department",
+                });
+            }
+        }
 
         // If this faculty was assigned as HOD of any department, unassign the HOD reference
         await department.updateMany({ hod: id }, { $set: { hod: null } });
@@ -191,9 +299,29 @@ const viewAllFaculty = async (req, res) => {
 
         const skip = (page - 1) * limit;
 
-        const totalFaculty = await faculty.countDocuments();
+        let filter = {};
+        const role = getNormalizedRole(req);
+        if (role === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!scope.deptId) {
+                filter = { _id: null };
+            } else {
+                filter = {
+                    $or: [
+                        { department: scope.deptId },
+                        { Department: scope.deptName },
+                        { Department: new RegExp(`^${escapeRegex(scope.deptName)}$`, "i") },
+                    ],
+                };
+            }
+        } else if (role === "teacher") {
+            const ownFaculty = await resolveFacultyForUser(req.user);
+            filter = ownFaculty ? { _id: ownFaculty._id } : { _id: null };
+        }
 
-        const facultyData = await faculty.find()
+        const totalFaculty = await faculty.countDocuments(filter);
+
+        const facultyData = await faculty.find(filter)
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
@@ -235,6 +363,16 @@ const updateStatus = async (req, res) => {
             });
         }
 
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsFaculty(scope, teacherData)) {
+                return res.status(403).json({
+                    status: false,
+                    message: "Access denied: Faculty belongs to another department",
+                });
+            }
+        }
+
         teacherData.status =
             teacherData.status === "Active" ? "Inactive" : "Active";
 
@@ -261,6 +399,16 @@ const AdminUser = require("../../model/admin/user");
 const linkAccount = async (req, res) => {
     try {
         const { facultyId, userId } = req.body;
+        if (getNormalizedRole(req) === "hod") {
+            const fac = await faculty.findById(facultyId);
+            if (!fac) {
+                return res.status(404).json({ status: false, message: "Faculty not found" });
+            }
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsFaculty(scope, fac)) {
+                return res.status(403).json({ status: false, message: "Access denied: Faculty belongs to another department" });
+            }
+        }
         const result = await linkFacultyToAdminUser({ facultyId, userId });
         return res.status(result.statusCode).json(result);
     } catch (error) {
@@ -271,6 +419,16 @@ const linkAccount = async (req, res) => {
 const unlinkAccount = async (req, res) => {
     try {
         const { id } = req.params;
+        if (getNormalizedRole(req) === "hod") {
+            const fac = await faculty.findById(id);
+            if (!fac) {
+                return res.status(404).json({ status: false, message: "Faculty not found" });
+            }
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsFaculty(scope, fac)) {
+                return res.status(403).json({ status: false, message: "Access denied: Faculty belongs to another department" });
+            }
+        }
         const result = await unlinkFaculty(id);
         return res.status(result.statusCode).json(result);
     } catch (error) {
@@ -287,6 +445,12 @@ const getLinkStatus = async (req, res) => {
 
         if (!fac) {
             return res.status(404).json({ status: false, message: "Faculty not found" });
+        }
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsFaculty(scope, fac)) {
+                return res.status(403).json({ status: false, message: "Access denied: Faculty belongs to another department" });
+            }
         }
         return res.status(200).json({
             status: true,

@@ -24,8 +24,7 @@ import {
 import Loader from "../../../Components/Loader";
 import FeesDetails from "./FeesDeatails";
 import ReceiptModal from "./ReceiptModal";
-import { ViewAllFees, DeleteFees } from "../../../Service/admin/Fees";
-import { ViewAllCourse } from "../../../Service/admin/Course";
+import { ViewAllFees, DeleteFees, GetFeeCourseOptions } from "../../../Service/admin/Fees";
 
 export default function FeesList() {
   const [fees, setFees] = useState([]);
@@ -51,6 +50,7 @@ export default function FeesList() {
   const user = userStr ? JSON.parse(userStr) : null;
   const userRole = String(user?.role || "").toLowerCase();
   const canManage = userRole === "admin" || userRole === "accountant";
+  const isAdmin = userRole === "admin";
 
   const fetchData = async () => {
     try {
@@ -67,7 +67,7 @@ export default function FeesList() {
 
   const loadCourses = async () => {
     try {
-      const res = await ViewAllCourse(1, 100);
+      const res = await GetFeeCourseOptions();
       const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
       setCourses(list);
     } catch (err) {
@@ -544,7 +544,7 @@ export default function FeesList() {
                           )}
 
                           {/* Delete */}
-                          {canManage && (
+                          {isAdmin && (
                             <button
                               type="button"
                               onClick={() => handleDelete(fee._id, displayName)}

@@ -152,11 +152,11 @@ function App() {
         {/* Dedicated Unauthorized Error Page */}
         <Route path="/unauthorized" element={<Unauthorized />} />
 
-        {/* Authenticated User Portal / Role Fallback (e.g. Student Dashboard) */}
+        {/* Authenticated User Portal (Student Self-Service Portal) */}
         <Route
           path="/portal"
           element={
-            <ProtectedRoute allowedRoles={["student", "admin", "hod", "teacher", "accountant"]}>
+            <ProtectedRoute allowedRoles={["student"]}>
               <PortalFallback />
             </ProtectedRoute>
           }
@@ -239,11 +239,11 @@ function App() {
             }
           />
 
-          {/* Students: View (Admin, HOD, Teacher, Accountant), Add/Edit (Admin, HOD) */}
+          {/* Students: View (Admin, HOD, Teacher), Add/Edit (Admin, HOD) */}
           <Route
             path="student"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "teacher", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod", "teacher"]}>
                 <StudentList />
               </ProtectedRoute>
             }
@@ -265,11 +265,11 @@ function App() {
             }
           />
 
-          {/* Course: View (Admin, HOD, Teacher, Accountant), Add/Edit (Admin, HOD) */}
+          {/* Course: View/Add/Edit (Admin, HOD) */}
           <Route
             path="course"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "teacher", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod"]}>
                 <CourseList />
               </ProtectedRoute>
             }
@@ -333,11 +333,11 @@ function App() {
             }
           />
 
-          {/* Batches: View (Admin, HOD, Teacher, Accountant), Add/Edit (Admin, HOD) */}
+          {/* Batches: View (Admin, HOD, Teacher), Add/Edit (Admin, HOD) */}
           <Route
             path="batch"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "teacher", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod", "teacher"]}>
                 <BatchList />
               </ProtectedRoute>
             }
@@ -359,11 +359,11 @@ function App() {
             }
           />
 
-          {/* Admissions: Admin, HOD, Accountant */}
+          {/* Admissions: Admin & HOD */}
           <Route
             path="addmissions"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod"]}>
                 <AddmissionList />
               </ProtectedRoute>
             }
@@ -371,7 +371,7 @@ function App() {
           <Route
             path="addmissions/add"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod"]}>
                 <AddmissionAdd />
               </ProtectedRoute>
             }
@@ -379,7 +379,7 @@ function App() {
           <Route
             path="addmissions/:id"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod"]}>
                 <AddmissionEdit />
               </ProtectedRoute>
             }
@@ -411,11 +411,11 @@ function App() {
             }
           />
 
-          {/* Notices: Admin, HOD, Teacher, Accountant */}
+          {/* Notices: View (Admin, HOD, Teacher), Add/Edit (Admin, HOD) */}
           <Route
             path="notice"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "teacher", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod", "teacher"]}>
                 <NoticeList />
               </ProtectedRoute>
             }
@@ -423,7 +423,7 @@ function App() {
           <Route
             path="notice/add"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "teacher", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod"]}>
                 <NoticeAdd />
               </ProtectedRoute>
             }
@@ -431,7 +431,7 @@ function App() {
           <Route
             path="notice/edit/:id"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "teacher", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod"]}>
                 <NoticeEdit />
               </ProtectedRoute>
             }
@@ -521,11 +521,11 @@ function App() {
             }
           />
 
-          {/* Department: View (Admin, HOD, Teacher, Accountant), Add/Edit (Admin, HOD) */}
+          {/* Department: View (Admin, HOD), Add/Edit (Admin only) */}
           <Route
             path="department"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod", "teacher", "accountant"]}>
+              <ProtectedRoute allowedRoles={["admin", "hod"]}>
                 <DepartmentList />
               </ProtectedRoute>
             }
@@ -533,7 +533,7 @@ function App() {
           <Route
             path="department/add"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod"]}>
+              <ProtectedRoute allowedRoles={["admin"]}>
                 <DepartmentAdd />
               </ProtectedRoute>
             }
@@ -541,7 +541,7 @@ function App() {
           <Route
             path="department/edit/:id"
             element={
-              <ProtectedRoute allowedRoles={["admin", "hod"]}>
+              <ProtectedRoute allowedRoles={["admin"]}>
                 <DepartmentEdit />
               </ProtectedRoute>
             }

@@ -1,4 +1,5 @@
 const notice = require("../../model/admin/notice");
+const { getNormalizedRole } = require("../../utils/rbacScope");
 
 const normalizeNoticePayload = (body) => {
   const data = { ...body };
@@ -6,6 +7,8 @@ const normalizeNoticePayload = (body) => {
     const raw = String(data.for_whom).toLowerCase().trim();
     if (raw === "teachers" || raw === "faculty") {
       data.for_whom = "faculty";
+    } else if (raw === "staff") {
+      data.for_whom = "staff";
     } else if (raw === "students") {
       data.for_whom = "students";
     } else {
@@ -47,6 +50,16 @@ const findNotice = async (req, res) => {
       });
     }
 
+    const role = getNormalizedRole(req);
+    const audience = String(noticeData.for_whom || "all").toLowerCase().trim();
+    if (role === "teacher" && audience === "students") {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access forbidden: This notice is restricted to students"
+      });
+    }
+
     res.status(200).json({
       status: true,
       statusCode: 200,
@@ -64,6 +77,14 @@ const findNotice = async (req, res) => {
 
 const updateNotice = async (req, res) => {
   try {
+    if (!["admin", "hod"].includes(getNormalizedRole(req))) {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access forbidden: Only Admin or HOD can update notices"
+      });
+    }
+
     const { id } = req.params;
     const updateData = normalizeNoticePayload(req.body);
     const noticeData = await notice.findByIdAndUpdate(id, updateData, { new: true });
@@ -93,6 +114,14 @@ const updateNotice = async (req, res) => {
 
 const deleteNotice = async (req, res) => {
   try {
+    if (getNormalizedRole(req) !== "admin") {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access forbidden: Only administrators can delete notices"
+      });
+    }
+
     const { id } = req.params;
     const noticeData = await notice.findByIdAndDelete(id);
 
@@ -124,9 +153,14 @@ const viewAllNotice = async (req, res) => {
     const page = parseInt(req.query.page, 10);
     const limit = parseInt(req.query.limit, 10);
 
-    const totalNotice = await notice.countDocuments();
+    const role = getNormalizedRole(req);
+    const filter = role === "teacher"
+      ? { for_whom: { $in: ["all", "faculty", "teachers", "staff", "All", "Faculty", "Teachers", "Staff"] } }
+      : {};
 
-    let query = notice.find().sort({ createdAt: -1 });
+    const totalNotice = await notice.countDocuments(filter);
+
+    let query = notice.find(filter).sort({ createdAt: -1 });
 
     if (!isNaN(page) && !isNaN(limit) && page > 0 && limit > 0) {
       const skip = (page - 1) * limit;

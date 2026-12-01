@@ -438,12 +438,6 @@ const getDashboardStats = async (req, res) => {
       ]);
       const totalTransactions = totalTxAgg[0]?.count || 0;
 
-      const [totalAdmissions, pendingAdmissions, approvedAdmissions] = await Promise.all([
-        admissionModel.countDocuments(),
-        admissionModel.countDocuments({ status: "Pending" }),
-        admissionModel.countDocuments({ status: "approved" })
-      ]);
-
       return res.status(200).json({
         status: true,
         statusCode: 200,
@@ -463,13 +457,17 @@ const getDashboardStats = async (req, res) => {
             collectionRate,
             totalTransactions
           },
-          recentTransactions: recentTransactions.slice(0, 8),
-          admissions: {
-            total: totalAdmissions,
-            pending: pendingAdmissions,
-            approved: approvedAdmissions
-          }
+          recentTransactions: recentTransactions.slice(0, 8)
         }
+      });
+    }
+
+    // Explicitly reject non-admin roles from falling through to Admin Dashboard
+    if (userRole !== "admin") {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access forbidden: Insufficient permissions for dashboard"
       });
     }
 

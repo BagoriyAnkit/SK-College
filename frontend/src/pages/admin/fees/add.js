@@ -16,10 +16,7 @@ import {
   FileText
 } from "lucide-react";
 
-import { AddFees, ViewAllFees } from "../../../Service/admin/Fees";
-import { ViewAllCourse } from "../../../Service/admin/Course";
-import { ViewAllAdmission } from "../../../Service/admin/admission";
-import { ViewAllStudent } from "../../../Service/admin/collage";
+import { AddFees, ViewAllFees, GetFeeCourseOptions, GetFeeStudentOptions } from "../../../Service/admin/Fees";
 
 export default function FeesAdd() {
   const navigate = useNavigate();
@@ -34,20 +31,20 @@ export default function FeesAdd() {
   useEffect(() => {
     const fetchMetadata = async () => {
       try {
-        const [cRes, admRes, stuRes, feeRes] = await Promise.all([
-          ViewAllCourse(1, 100).catch(() => ({ data: [] })),
-          ViewAllAdmission().catch(() => ({ data: [] })),
-          ViewAllStudent(1, 100).catch(() => ({ data: [] })),
+        const [cRes, stuOptRes, feeRes] = await Promise.all([
+          GetFeeCourseOptions().catch(() => ({ data: [] })),
+          GetFeeStudentOptions().catch(() => ({ data: { students: [], admissions: [] } })),
           ViewAllFees(1, 1000).catch(() => ({ data: [] }))
         ]);
 
         const courseList = Array.isArray(cRes?.data) ? cRes.data : Array.isArray(cRes) ? cRes : [];
         setCourses(courseList);
 
-        const admList = Array.isArray(admRes?.data) ? admRes.data : Array.isArray(admRes) ? admRes : [];
+        const stuOptData = stuOptRes?.data || {};
+        const admList = Array.isArray(stuOptData?.admissions) ? stuOptData.admissions : [];
         setAdmissions(admList);
 
-        const stuList = Array.isArray(stuRes?.data) ? stuRes.data : Array.isArray(stuRes) ? stuRes : [];
+        const stuList = Array.isArray(stuOptData?.students) ? stuOptData.students : [];
         setStudents(stuList);
 
         const feeList = Array.isArray(feeRes?.data) ? feeRes.data : Array.isArray(feeRes) ? feeRes : [];

@@ -42,3 +42,14 @@ export const GetPaymentReceipt = async (feeId, paymentId) => {
     const res = await axios.get(`${API_url}/fees/${feeId}/receipt/${paymentId}`);
     return res.data;
 };
+
+// Role-safe Fee dropdown options (usable by Admin and Accountant)
+export const GetFeeStudentOptions = async () => {
+    const res = await axios.get(`${API_url}/fees/students-options`);
+    return res.data;
+};
+
+export const GetFeeCourseOptions = async () => {
+    const res = await axios.get(`${API_url}/fees/courses-options`);
+    return res.data;
+};

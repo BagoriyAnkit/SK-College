@@ -15,6 +15,6 @@ facultyrouter.get("/viewAll", facultycontroller.viewAllFaculty);
 facultyrouter.patch("/status/:id", authorizeRoles("admin", "hod"), facultycontroller.updateStatus);
 facultyrouter.post("/link", authorizeRoles("admin", "hod"), facultycontroller.linkAccount);
 facultyrouter.post("/unlink/:id", authorizeRoles("admin", "hod"), facultycontroller.unlinkAccount);
-facultyrouter.get("/link-status/:id", facultycontroller.getLinkStatus);
+facultyrouter.get("/link-status/:id", authorizeRoles("admin", "hod"), facultycontroller.getLinkStatus);
 
 module.exports = facultyrouter;

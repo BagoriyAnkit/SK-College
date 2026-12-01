@@ -40,6 +40,11 @@ export default function ExamMarksModal({ open, onClose, exam }) {
     const maxMarks = Number(exam?.maxMarks || exam?.MaxMarks || 100);
     const minMarks = Number(exam?.minMarks !== undefined ? exam.minMarks : (exam?.MinMarks !== undefined ? exam.MinMarks : 33));
 
+    const authUserStr = localStorage.getItem("adminUser") || localStorage.getItem("user");
+    const authUser = authUserStr ? JSON.parse(authUserStr) : null;
+    const userRole = String(authUser?.role || "").toLowerCase();
+    const canDeleteMarks = userRole === "admin" || userRole === "hod";
+
     const loadMarksData = async () => {
         if (!examId) return;
         try {
@@ -503,14 +508,16 @@ export default function ExamMarksModal({ open, onClose, exam }) {
                                                                 <FaEdit className="text-xs" />
                                                             </button>
 
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleDeleteMarks(m._id)}
-                                                                className="p-1 text-red-500 hover:text-red-700 rounded transition"
-                                                                title="Delete Marks"
-                                                            >
-                                                                <FaTrash className="text-xs" />
-                                                            </button>
+                                                            {canDeleteMarks && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDeleteMarks(m._id)}
+                                                                    className="p-1 text-red-500 hover:text-red-700 rounded transition"
+                                                                    title="Delete Marks"
+                                                                >
+                                                                    <FaTrash className="text-xs" />
+                                                                </button>
+                                                            )}
                                                         </div>
                                                     </td>
                                                 </tr>

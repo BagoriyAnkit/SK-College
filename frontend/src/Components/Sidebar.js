@@ -65,9 +65,9 @@ export default function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }
     "w-full flex items-center justify-center gap-1 px-1 py-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-200 transition-colors text-center";
 
   // Section access checks matching backend authorization rules
-  const hasAcademicAccess = isAdmin || isHod || isTeacher || isAccountant;
+  const hasAcademicAccess = isAdmin || isHod || isTeacher;
   const hasManagementAccess = isAdmin || isHod || isAccountant;
-  const hasContentAccess = isAdmin || isHod || isTeacher || isAccountant;
+  const hasContentAccess = isAdmin || isHod || isTeacher;
   const hasSettingsAccess = isAdmin;
 
   // Role display metadata
@@ -198,12 +198,12 @@ export default function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }
 
               {academicOpen && (
                 <div className="mt-1 space-y-1">
-                  {(isAdmin || isHod || isTeacher || isAccountant) && (
+                  {(isAdmin || isHod || isTeacher) && (
                     <Link
                       to="/admin/student"
                       onClick={handleLinkClick}
                       className={navLinkClass("/admin/student")}
-                      title="Students"
+                      title={isTeacher ? "My Class Students" : "Students"}
                     >
                       <GraduationCap size={18} className="shrink-0" />
                       <span className="text-[10px] mt-1 leading-tight text-center">Students</span>
@@ -215,14 +215,16 @@ export default function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }
                       to="/admin/teacher"
                       onClick={handleLinkClick}
                       className={navLinkClass("/admin/teacher")}
-                      title="Faculty"
+                      title={isTeacher ? "My Faculty Profile" : "Faculty"}
                     >
                       <UserCheck size={18} className="shrink-0" />
-                      <span className="text-[10px] mt-1 leading-tight text-center">Faculty</span>
+                      <span className="text-[10px] mt-1 leading-tight text-center">
+                        {isTeacher ? "My Profile" : "Faculty"}
+                      </span>
                     </Link>
                   )}
 
-                  {(isAdmin || isHod || isTeacher || isAccountant) && (
+                  {(isAdmin || isHod) && (
                     <Link
                       to="/admin/course"
                       onClick={handleLinkClick}
@@ -234,24 +236,24 @@ export default function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }
                     </Link>
                   )}
 
-                  {(isAdmin || isHod || isTeacher || isAccountant) && (
+                  {(isAdmin || isHod) && (
                     <Link
                       to="/admin/department"
                       onClick={handleLinkClick}
                       className={navLinkClass("/admin/department")}
-                      title="Departments"
+                      title={isHod ? "My Department" : "Departments"}
                     >
                       <Building2 size={18} className="shrink-0" />
                       <span className="text-[10px] mt-1 leading-tight text-center">Depts</span>
                     </Link>
                   )}
 
-                  {(isAdmin || isHod || isTeacher || isAccountant) && (
+                  {(isAdmin || isHod || isTeacher) && (
                     <Link
                       to="/admin/batch"
                       onClick={handleLinkClick}
                       className={navLinkClass("/admin/batch")}
-                      title="Batches"
+                      title={isTeacher ? "Assigned Batches" : "Batches"}
                     >
                       <Layers size={18} className="shrink-0" />
                       <span className="text-[10px] mt-1 leading-tight text-center">Batches</span>
@@ -313,7 +315,7 @@ export default function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }
                     </Link>
                   )}
 
-                  {(isAdmin || isHod || isAccountant) && (
+                  {(isAdmin || isHod) && (
                     <Link
                       to="/admin/addmissions"
                       onClick={handleLinkClick}
@@ -356,7 +358,7 @@ export default function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }
 
               {contentOpen && (
                 <div className="mt-1 space-y-1">
-                  {(isAdmin || isHod || isTeacher || isAccountant) && (
+                  {(isAdmin || isHod || isTeacher) && (
                     <Link
                       to="/admin/notice"
                       onClick={handleLinkClick}

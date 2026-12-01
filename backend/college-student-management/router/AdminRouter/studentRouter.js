@@ -21,6 +21,6 @@ studentrouter.get("/viewAll", controller.viewAllStudent);
 studentrouter.patch("/status/:id", authorizeRoles("admin", "hod"), controller.updateStatus);
 studentrouter.post("/link", authorizeRoles("admin", "hod"), controller.linkAccount);
 studentrouter.post("/unlink/:id", authorizeRoles("admin", "hod"), controller.unlinkAccount);
-studentrouter.get("/link-status/:id", controller.getLinkStatus);
+studentrouter.get("/link-status/:id", authorizeRoles("admin", "hod"), controller.getLinkStatus);
 
 module.exports = studentrouter;

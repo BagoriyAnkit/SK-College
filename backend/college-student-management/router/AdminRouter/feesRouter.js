@@ -12,6 +12,8 @@ feesrouter.post("/pay/:id", feescontroller.addPaymentInstallment);
 feesrouter.post("/payment/:id", feescontroller.addPaymentInstallment);
 feesrouter.post("/:id/payment", feescontroller.addPaymentInstallment);
 
+feesrouter.get("/students-options", feescontroller.getFeeStudentOptions);
+feesrouter.get("/courses-options", feescontroller.getFeeCourseOptions);
 feesrouter.get("/viewAll", feescontroller.viewAllFees);
 feesrouter.put("/updatefees/:id", feescontroller.updateFees);
 feesrouter.delete("/delete/:id", authorizeRoles("admin"), feescontroller.deletefees);

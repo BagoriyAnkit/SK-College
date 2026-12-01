@@ -59,6 +59,7 @@ export default function AddmissionList() {
   const user = userStr ? JSON.parse(userStr) : null;
   const userRole = String(user?.role || "").toLowerCase();
   const canManage = userRole === "admin" || userRole === "hod";
+  const isAdmin = userRole === "admin";
 
   const getAdmission = async () => {
     try {
@@ -593,7 +594,7 @@ export default function AddmissionList() {
                           )}
 
                           {/* Delete */}
-                          {canManage && (
+                          {isAdmin && (
                             <button
                               type="button"
                               onClick={() => handleDelete(item._id, item.studentName)}

@@ -42,9 +42,18 @@ export default function ExamList() {
     const [totalPages, setTotalPages] = useState(1);
     const [totalRecords, setTotalRecords] = useState(0);
 
+    // Role permissions
+    const authUserStr = localStorage.getItem("adminUser") || localStorage.getItem("user");
+    const authUser = authUserStr ? JSON.parse(authUserStr) : null;
+    const userRole = String(authUser?.role || "").toLowerCase();
+    const canDelete = userRole === "admin" || userRole === "hod";
+    const canLoadCourses = userRole === "admin" || userRole === "hod";
+
     useEffect(() => {
-        loadCourses();
-    }, []);
+        if (canLoadCourses) {
+            loadCourses();
+        }
+    }, [canLoadCourses]);
 
     useEffect(() => {
         getExams();
@@ -447,14 +456,16 @@ export default function ExamList() {
                                                             <FaEdit className="text-sm" />
                                                         </Link>
 
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDelete(item._id)}
-                                                            className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition"
-                                                            title="Delete Exam"
-                                                        >
-                                                            <FaTrash className="text-sm" />
-                                                        </button>
+                                                        {canDelete && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDelete(item._id)}
+                                                                className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition"
+                                                                title="Delete Exam"
+                                                            >
+                                                                <FaTrash className="text-sm" />
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>

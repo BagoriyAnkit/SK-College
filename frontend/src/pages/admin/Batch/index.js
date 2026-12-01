@@ -52,6 +52,7 @@ export default function BatchList() {
   const user = userStr ? JSON.parse(userStr) : null;
   const userRole = String(user?.role || "").toLowerCase();
   const canManage = userRole === "admin" || userRole === "hod";
+  const isAdmin = userRole === "admin";
 
   const getBatches = async () => {
     try {
@@ -522,7 +523,7 @@ export default function BatchList() {
                           )}
 
                           {/* Delete */}
-                          {canManage && (
+                          {isAdmin && (
                             <button
                               type="button"
                               onClick={() => handleDelete(batch._id, batch.batchName)}

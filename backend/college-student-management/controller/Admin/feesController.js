@@ -2,6 +2,8 @@ const mongoose = require("mongoose");
 const fees = require("../../model/admin/fees");
 const studentModel = require("../../model/admin/student");
 const admissionModel = require("../../model/admin/admission");
+const courseModel = require("../../model/admin/course");
+const { getNormalizedRole, resolveStudentForUser, sameId } = require("../../utils/rbacScope");
 
 /**
  * Resolves student information (studentId, studentName, courseName)
@@ -348,6 +350,14 @@ const addFees = async (req, res) => {
  */
 const addPaymentInstallment = async (req, res) => {
   try {
+    if (!["admin", "accountant"].includes(getNormalizedRole(req))) {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access forbidden: Only Admin or Accountant can record fee payments"
+      });
+    }
+
     const { id } = req.params;
     const feeDoc = await fees.findById(id);
     if (!feeDoc) {
@@ -483,6 +493,14 @@ const viewAllFees = async (req, res) => {
  */
 const updateFees = async (req, res) => {
   try {
+    if (!["admin", "accountant"].includes(getNormalizedRole(req))) {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access forbidden: Only Admin or Accountant can update fee records"
+      });
+    }
+
     const { id } = req.params;
     const feeDoc = await fees.findById(id);
 
@@ -574,6 +592,17 @@ const findOneFees = async (req, res) => {
       });
     }
 
+    if (getNormalizedRole(req) === "student") {
+      const studentDoc = await resolveStudentForUser(req.user);
+      if (!studentDoc || !sameId(feeDoc.studentId, studentDoc._id)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access forbidden: You can only access your own fee records"
+        });
+      }
+    }
+
     const item = feeDoc.toObject();
     if (mongoose.Types.ObjectId.isValid(item.studentName)) {
       const resolved = await resolveStudentInfo(item.studentName);
@@ -660,6 +689,17 @@ const getReceiptByNumber = async (req, res) => {
       });
     }
 
+    if (getNormalizedRole(req) === "student") {
+      const studentDoc = await resolveStudentForUser(req.user);
+      if (!studentDoc || !sameId(feeDoc.studentId, studentDoc._id)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access forbidden: You can only view your own receipts"
+        });
+      }
+    }
+
     const paymentIndex = feeDoc.payments.findIndex(
       (p) => String(p.receiptNo).trim() === trimmed
     );
@@ -709,6 +749,17 @@ const getPaymentReceipt = async (req, res) => {
       });
     }
 
+    if (getNormalizedRole(req) === "student") {
+      const studentDoc = await resolveStudentForUser(req.user);
+      if (!studentDoc || !sameId(feeDoc.studentId, studentDoc._id)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access forbidden: You can only view your own payment receipts"
+        });
+      }
+    }
+
     let paymentIndex = feeDoc.payments.findIndex(
       (p) => String(p._id) === String(paymentId) || String(p.receiptNo) === String(paymentId)
     );
@@ -747,6 +798,59 @@ const getPaymentReceipt = async (req, res) => {
   }
 };
 
+/**
+ * Minimal student lookup options for fee ledger creation (Admin & Accountant).
+ */
+const getFeeStudentOptions = async (req, res) => {
+  try {
+    const [students, admissions] = await Promise.all([
+      studentModel
+        .find({ status: { $ne: "Deleted" } })
+        .select("StudentName rollNumber Course status")
+        .sort({ StudentName: 1 })
+        .lean(),
+      admissionModel
+        .find({ status: { $in: ["Pending", "approved", "Active"] } })
+        .select("studentName courseName status studentId")
+        .sort({ createdAt: -1 })
+        .lean()
+    ]);
+
+    return res.status(200).json({
+      status: true,
+      data: { students, admissions }
+    });
+  } catch (error) {
+    return res.status(500).json({
+      status: false,
+      message: error.message || "Failed to load student options for fees"
+    });
+  }
+};
+
+/**
+ * Minimal course lookup options for fee ledger creation & filtering (Admin & Accountant).
+ */
+const getFeeCourseOptions = async (req, res) => {
+  try {
+    const courses = await courseModel
+      .find()
+      .select("courseName courseCode fees status")
+      .sort({ courseName: 1 })
+      .lean();
+
+    return res.status(200).json({
+      status: true,
+      data: courses
+    });
+  } catch (error) {
+    return res.status(500).json({
+      status: false,
+      message: error.message || "Failed to load course options for fees"
+    });
+  }
+};
+
 module.exports = {
   addFees,
   addPaymentInstallment,
@@ -756,5 +860,8 @@ module.exports = {
   findOneFees,
   getReceiptByNumber,
   getPaymentReceipt,
-  generateReceiptNumber
+  generateReceiptNumber,
+  buildReceiptDetails,
+  getFeeStudentOptions,
+  getFeeCourseOptions
 };

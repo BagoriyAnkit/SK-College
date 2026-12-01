@@ -4,6 +4,17 @@ const Student = require("../../model/admin/student");
 const User = require("../../model/fronted/register");
 const { linkStudentToUser } = require("../../utils/accountLinker");
 const sendMail = require("../../utils/sendMail");
+const {
+    getNormalizedRole,
+    escapeRegex,
+    resolveHodScope,
+} = require("../../utils/rbacScope");
+
+const hodOwnsAdmission = (scope, admissionDoc) => {
+    if (!scope?.deptId || !admissionDoc) return false;
+    const cName = String(admissionDoc.courseName || "").trim().toLowerCase();
+    return Boolean(cName && scope.courseNames.some((cn) => cn.toLowerCase() === cName));
+};
 
 // ================= ADD ADMISSION (ADMIN PANEL DIRECT) =================
 const addAdmission = async (req, res) => {
@@ -28,6 +39,16 @@ const addAdmission = async (req, res) => {
                 status: false,
                 message: `An admission with this email already exists (status: ${existingAdmission.status})`,
             });
+        }
+
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsAdmission(scope, { courseName: req.body.courseName })) {
+                return res.status(403).json({
+                    status: false,
+                    message: "Access denied: You can only add admissions for courses in your assigned department",
+                });
+            }
         }
 
         const photo = req.files?.photo?.[0]?.filename || req.body.photo || "";
@@ -69,6 +90,16 @@ const findAdmission = async (req, res) => {
                 message: "Admission not found"
             });
         }
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsAdmission(scope, admissionData)) {
+                return res.status(403).json({
+                    status: false,
+                    statusCode: 403,
+                    message: "Access denied: Admission belongs to another department",
+                });
+            }
+        }
         res.json({
             status: true,
             statusCode: 200,
@@ -87,7 +118,21 @@ const findAdmission = async (req, res) => {
 // ================= FIND ALL =================
 const findAllAdmission = async (req, res) => {
     try {
-        const admissionData = await admission.find().sort({ createdAt: -1 });
+        let filter = {};
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!scope.deptId || scope.courseNames.length === 0) {
+                filter = { _id: null };
+            } else {
+                filter = {
+                    courseName: {
+                        $in: scope.courseNames.map((cn) => new RegExp(`^${escapeRegex(cn)}$`, "i")),
+                    },
+                };
+            }
+        }
+
+        const admissionData = await admission.find(filter).sort({ createdAt: -1 });
         res.json({
             status: true,
             statusCode: 200,
@@ -107,7 +152,31 @@ const findAllAdmission = async (req, res) => {
 const updateAdmission = async (req, res) => {
     try {
         const { id } = req.params;
+        const existingAdmission = await admission.findById(id);
+        if (!existingAdmission) {
+            return res.status(404).json({
+                status: false,
+                message: "Admission not found"
+            });
+        }
+
         const updateData = { ...req.body };
+
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsAdmission(scope, existingAdmission)) {
+                return res.status(403).json({
+                    status: false,
+                    message: "Access denied: Admission belongs to another department",
+                });
+            }
+            if (updateData.courseName && !hodOwnsAdmission(scope, { courseName: updateData.courseName })) {
+                return res.status(403).json({
+                    status: false,
+                    message: "Access denied: Cannot move admission to another department's course",
+                });
+            }
+        }
 
         if (req.files?.photo?.[0]?.filename) {
             updateData.photo = req.files.photo[0].filename;
@@ -160,6 +229,16 @@ const approveAdmission = async (req, res) => {
                 status: false,
                 message: "Admission record not found"
             });
+        }
+
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsAdmission(scope, admissionData)) {
+                return res.status(403).json({
+                    status: false,
+                    message: "Access denied: Admission belongs to another department",
+                });
+            }
         }
 
         if (admissionData.status === "approved") {
@@ -366,6 +445,16 @@ const rejectAdmission = async (req, res) => {
             });
         }
 
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsAdmission(scope, admissionData)) {
+                return res.status(403).json({
+                    status: false,
+                    message: "Access denied: Admission belongs to another department",
+                });
+            }
+        }
+
         if (admissionData.status === "approved") {
             return res.status(400).json({
                 status: false,
@@ -427,6 +516,16 @@ const updateStatus = async (req, res) => {
             });
         }
 
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsAdmission(scope, admissionData)) {
+                return res.status(403).json({
+                    status: false,
+                    message: "Access denied: Admission belongs to another department",
+                });
+            }
+        }
+
         admissionData.status =
             admissionData.status === "Active" ? "Inactive" : "Active";
 
@@ -452,14 +551,25 @@ const deleteAdmission = async (req, res) => {
     try {
         const { id } = req.params;
 
-        const admissionData = await admission.findByIdAndDelete(id);
-
-        if (!admissionData) {
+        const existingAdmission = await admission.findById(id);
+        if (!existingAdmission) {
             return res.status(404).json({
                 status: false,
                 message: "Admission not found"
             });
         }
+
+        if (getNormalizedRole(req) === "hod") {
+            const scope = await resolveHodScope(req.user);
+            if (!hodOwnsAdmission(scope, existingAdmission)) {
+                return res.status(403).json({
+                    status: false,
+                    message: "Access denied: Admission belongs to another department",
+                });
+            }
+        }
+
+        const admissionData = await admission.findByIdAndDelete(id);
 
         res.status(200).json({
             status: true,
