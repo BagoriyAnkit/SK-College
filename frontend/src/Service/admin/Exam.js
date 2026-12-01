@@ -39,6 +39,12 @@ export const GetExamMarks = async (examId) => {
     return res.data;
 };
 
+// Get Eligible Students for an Exam (filtered by exam's Course and Batch)
+export const GetExamEligibleStudents = async (examId) => {
+    const res = await axios.get(`${API_url}/exam/${examId}/students`);
+    return res.data;
+};
+
 // Add / Enter Marks for Student
 export const AddStudentMarks = async (examId, data) => {
     const res = await axios.post(`${API_url}/exam/${examId}/marks`, data);

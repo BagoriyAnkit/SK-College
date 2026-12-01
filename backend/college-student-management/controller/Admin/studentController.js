@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const student = require("../../model/admin/student");
 const User = require("../../model/fronted/register");
 const Batch = require("../../model/admin/batch");
+const Course = require("../../model/admin/course");
 const Department = require("../../model/admin/department");
 const { linkStudentToUser, unlinkStudent } = require("../../utils/accountLinker");
 const {
@@ -39,6 +40,27 @@ const resolveDepartmentId = async (deptInput) => {
   return found ? found._id : null;
 };
 
+/**
+ * Helper to resolve course ID and name if passed as ObjectId or Course name.
+ */
+const resolveCourse = async (courseInput) => {
+  if (!courseInput) return { courseId: null, courseName: "" };
+  if (mongoose.Types.ObjectId.isValid(courseInput)) {
+    const found = await Course.findById(courseInput);
+    if (found) {
+      return { courseId: found._id, courseName: found.courseName };
+    }
+    return { courseId: new mongoose.Types.ObjectId(courseInput), courseName: "" };
+  }
+  const foundByName = await Course.findOne({
+    courseName: new RegExp(`^${String(courseInput).trim()}$`, "i")
+  });
+  return {
+    courseId: foundByName ? foundByName._id : null,
+    courseName: foundByName ? foundByName.courseName : String(courseInput).trim()
+  };
+};
+
 const addStudent = async (req, res) => {
   try {
     const { email } = req.body;
@@ -56,6 +78,7 @@ const addStudent = async (req, res) => {
 
     const batchId = await resolveBatchId(req.body.batch || req.body.batchId);
     let departmentId = await resolveDepartmentId(req.body.department || req.body.departmentId);
+    const resolvedCourse = await resolveCourse(req.body.Course || req.body.course || req.body.courseId);
 
     const role = getNormalizedRole(req);
     if (role === "hod") {
@@ -90,6 +113,8 @@ const addStudent = async (req, res) => {
       ...req.body,
       email: cleanEmail,
       image: photo,
+      Course: req.body.Course || (resolvedCourse.courseId ? String(resolvedCourse.courseId) : ""),
+      course: resolvedCourse.courseId,
       rollNumber: req.body.rollNumber || req.body.RollNumber || "",
       semester: Number(req.body.semester || req.body.Semester || 1),
       batch: batchId,
@@ -106,7 +131,7 @@ const addStudent = async (req, res) => {
         full_name: studentData.StudentName,
         email: cleanEmail,
         mobile_no: studentData.Phonenumber,
-        course: studentData.Course,
+        course: resolvedCourse.courseName || studentData.Course,
         role: "student",
         status: studentData.status || "Active",
         password: null,
@@ -123,6 +148,7 @@ const addStudent = async (req, res) => {
     }
 
     await studentData.populate([
+      { path: "course", select: "courseName courseCode duration totalSemester" },
       { path: "batch", select: "batchName session strength courseName" },
       { path: "department", select: "DepartmentName DepartmentCode HOD" }
     ]);
@@ -147,6 +173,7 @@ const findStudent = async (req, res) => {
     const { id } = req.params;
     const studentData = await student
       .findById(id)
+      .populate("course", "courseName courseCode duration totalSemester")
       .populate("batch", "batchName session strength courseName")
       .populate("department", "DepartmentName DepartmentCode HOD")
       .populate("userId", "full_name email role status");
@@ -232,6 +259,12 @@ const updateStudent = async (req, res) => {
       updateData.department = await resolveDepartmentId(updateData.department || updateData.departmentId);
     }
 
+    let resolvedCourse = null;
+    if (updateData.Course !== undefined || updateData.course !== undefined || updateData.courseId !== undefined) {
+      resolvedCourse = await resolveCourse(updateData.Course || updateData.course || updateData.courseId);
+      updateData.course = resolvedCourse.courseId;
+    }
+
     const role = getNormalizedRole(req);
     if (role === "hod") {
       const scope = await resolveHodScope(req.user);
@@ -273,6 +306,7 @@ const updateStudent = async (req, res) => {
 
     const studentData = await student
       .findByIdAndUpdate(id, updateData, { new: true })
+      .populate("course", "courseName courseCode duration totalSemester")
       .populate("batch", "batchName session strength courseName")
       .populate("department", "DepartmentName DepartmentCode HOD");
 
@@ -289,7 +323,7 @@ const updateStudent = async (req, res) => {
       const userUpdate = {};
       if (updateData.StudentName) userUpdate.full_name = updateData.StudentName;
       if (updateData.Phonenumber) userUpdate.mobile_no = updateData.Phonenumber;
-      if (updateData.Course) userUpdate.course = updateData.Course;
+      if (updateData.Course) userUpdate.course = resolvedCourse?.courseName || updateData.Course;
       if (updateData.status) userUpdate.status = updateData.status;
       if (Object.keys(userUpdate).length > 0) {
         await User.findByIdAndUpdate(studentData.userId, userUpdate).catch(() => {});
@@ -380,7 +414,8 @@ const viewAllStudent = async (req, res) => {
           $or: [
             { department: scope.deptId },
             { batch: { $in: scope.batchIds } },
-            { Course: { $in: scope.courseNames } },
+            { course: { $in: scope.courseIds } },
+            { Course: { $in: [...scope.courseNames, ...scope.courseIds.map(String)] } },
           ],
         };
       }
@@ -402,6 +437,7 @@ const viewAllStudent = async (req, res) => {
 
     const studentData = await student
       .find(filter)
+      .populate("course", "courseName courseCode duration totalSemester")
       .populate("batch", "batchName session strength courseName")
       .populate("department", "DepartmentName DepartmentCode HOD")
       .sort({ createdAt: -1 })

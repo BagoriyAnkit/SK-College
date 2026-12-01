@@ -15,6 +15,11 @@ const studentSchema = new mongoose.Schema(
     },
     Phonenumber: Number,
     Course: String,
+    course: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "course",
+      default: null
+    },
     address: String,
     dob: Date,
     image: String,

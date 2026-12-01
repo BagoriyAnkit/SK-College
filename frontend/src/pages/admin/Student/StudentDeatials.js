@@ -5,6 +5,11 @@ import { Link } from "react-router-dom";
 export default function StudentDeatials({ open, onClose, student }) {
   if (!open || !student) return null;
 
+  const courseDisplay =
+    typeof student.course === "object"
+      ? (student.course?.courseName || student.Course || "N/A")
+      : (student.Course || "N/A");
+
   const batchDisplay =
     typeof student.batch === "object"
       ? (student.batch?.batchName || "N/A")
@@ -68,7 +73,7 @@ export default function StudentDeatials({ open, onClose, student }) {
             <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200/80">
               <div>
                 <span className="text-slate-400 block text-[11px]">Course Program</span>
-                <span className="font-semibold text-slate-900">{student.Course || "N/A"}</span>
+                <span className="font-semibold text-slate-900">{courseDisplay}</span>
               </div>
               <div>
                 <span className="text-slate-400 block text-[11px]">Current Semester</span>

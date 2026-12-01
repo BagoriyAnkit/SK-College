@@ -180,9 +180,14 @@ const hodOwnsStudent = (scope, studentDoc) => {
   if (studentDoc.batch && scope.batchIds.some((bid) => sameId(bid, studentDoc.batch))) {
     return true;
   }
+  if (studentDoc.course && scope.courseIds.some((cid) => sameId(cid, studentDoc.course))) {
+    return true;
+  }
   const sCourse = String(studentDoc.Course || "").trim().toLowerCase();
   return Boolean(
-    sCourse && scope.courseNames.some((cn) => cn.toLowerCase() === sCourse)
+    sCourse &&
+      (scope.courseIds.some((cid) => String(cid).toLowerCase() === sCourse) ||
+        scope.courseNames.some((cn) => cn.toLowerCase() === sCourse))
   );
 };
 

@@ -17,6 +17,8 @@ examrouter.get("/viewall", examcontroller.viewAllExam);
 // Marks Management routes
 examrouter.post("/:id/marks", authorizeRoles("admin", "hod", "teacher"), examcontroller.addMarks);
 examrouter.post("/marks/add", authorizeRoles("admin", "hod", "teacher"), examcontroller.addMarks);
+examrouter.get("/:id/students", examcontroller.getExamEligibleStudents);
+examrouter.get("/:id/eligible-students", examcontroller.getExamEligibleStudents);
 examrouter.get("/:id/marks", examcontroller.getExamMarks);
 examrouter.get("/marks/:id", examcontroller.getExamMarks);
 examrouter.put("/:id/marks/:marksId", authorizeRoles("admin", "hod", "teacher"), examcontroller.updateMarks);

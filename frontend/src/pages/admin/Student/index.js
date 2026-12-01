@@ -366,6 +366,11 @@ export default function Student() {
               <tbody className="divide-y divide-slate-100">
                 {filteredStudents.length > 0 ? (
                   filteredStudents.map((student) => {
+                    const courseDisplay =
+                      typeof student.course === "object"
+                        ? student.course?.courseName || student.Course || "N/A"
+                        : student.Course || "N/A";
+
                     const batchDisplay =
                       typeof student.batch === "object"
                         ? student.batch?.batchName || "N/A"
@@ -414,7 +419,7 @@ export default function Student() {
 
                         {/* Course & Semester */}
                         <td className="px-4 py-3">
-                          <p className="font-medium text-slate-700">{student.Course || "N/A"}</p>
+                          <p className="font-medium text-slate-700">{courseDisplay}</p>
                           <span className="text-[10px] text-slate-400">
                             Semester {student.semester || 1}
                           </span>

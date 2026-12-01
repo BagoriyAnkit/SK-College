@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import Swal from "sweetalert2";
 import { 
     FaTrash, 
@@ -13,11 +13,11 @@ import {
 } from "react-icons/fa";
 import { 
     GetExamMarks, 
+    GetExamEligibleStudents,
     AddStudentMarks, 
     UpdateStudentMarks, 
     DeleteStudentMarks 
 } from "../../../Service/admin/Exam";
-import { ViewAllStudent } from "../../../Service/admin/Student";
 import MarksheetModal from "./MarksheetModal";
 
 export default function ExamMarksModal({ open, onClose, exam }) {
@@ -28,6 +28,7 @@ export default function ExamMarksModal({ open, onClose, exam }) {
     const [submitting, setSubmitting] = useState(false);
     const [marksheetOpen, setMarksheetOpen] = useState(false);
     const [selectedStudentForMarksheet, setSelectedStudentForMarksheet] = useState(null);
+    const requestSeqRef = useRef(0);
 
     // Form states
     const [editingMarksId, setEditingMarksId] = useState(null);
@@ -47,26 +48,42 @@ export default function ExamMarksModal({ open, onClose, exam }) {
 
     const loadMarksData = async () => {
         if (!examId) return;
+        const reqSeq = ++requestSeqRef.current;
         try {
             setLoading(true);
-            const [marksRes, studentRes] = await Promise.all([
-                GetExamMarks(examId),
-                ViewAllStudent(1, 200)
-            ]);
-            if (marksRes?.data) setMarksList(marksRes.data);
-            if (marksRes?.summary) setSummary(marksRes.summary);
-            if (studentRes?.data) setStudents(studentRes.data);
+            const marksRes = await GetExamMarks(examId);
+            if (reqSeq !== requestSeqRef.current) return;
+
+            setMarksList(Array.isArray(marksRes?.data) ? marksRes.data : []);
+            setSummary(marksRes?.summary || null);
+
+            if (Array.isArray(marksRes?.eligibleStudents)) {
+                setStudents(marksRes.eligibleStudents);
+            } else {
+                const eligibleRes = await GetExamEligibleStudents(examId);
+                if (reqSeq !== requestSeqRef.current) return;
+                setStudents(Array.isArray(eligibleRes?.data) ? eligibleRes.data : []);
+            }
         } catch (err) {
+            if (reqSeq !== requestSeqRef.current) return;
             console.error("Failed to load marks:", err);
+            setStudents([]);
         } finally {
-            setLoading(false);
+            if (reqSeq === requestSeqRef.current) {
+                setLoading(false);
+            }
         }
     };
 
     useEffect(() => {
         if (open && examId) {
-            loadMarksData();
+            setStudents([]);
+            setMarksList([]);
+            setSummary(null);
             resetForm();
+            loadMarksData();
+        } else {
+            requestSeqRef.current += 1;
         }
     }, [open, examId]);
 
@@ -80,14 +97,62 @@ export default function ExamMarksModal({ open, onClose, exam }) {
 
     if (!open || !exam) return null;
 
-    // Filter students: highlight or separate those already graded
+    // Strict client-side guard: only students belonging to this exam's Course & Batch
+    const examCourseId = String(exam?.course?._id || exam?.course || "");
+    const examCourseName = String(exam?.course?.courseName || exam?.courseName || "").trim().toLowerCase();
+    const examBatchId = String(exam?.batch?._id || exam?.batch || "");
+    const examBatchName = String(exam?.batch?.batchName || exam?.batchName || exam?.ClassId || "").trim().toLowerCase();
+
+    const matchesExamCourseAndBatch = (student) => {
+        if (!examCourseId && !examCourseName && !examBatchId && !examBatchName) {
+            return false;
+        }
+        if (examCourseId || examCourseName) {
+            const stuCourseId = String(student.course?._id || student.course || "");
+            const stuCourseRaw = String(student.Course || "").trim();
+            const isObjectIdLike = /^[a-f0-9]{24}$/i.test(stuCourseRaw);
+            const stuCourseName = String(
+                student.course?.courseName || (!isObjectIdLike ? stuCourseRaw : "")
+            ).trim().toLowerCase();
+
+            let courseMatches = false;
+            if (stuCourseId) {
+                courseMatches = Boolean(examCourseId && stuCourseId === examCourseId);
+            } else if (examCourseId && stuCourseRaw === examCourseId) {
+                courseMatches = true;
+            } else if (!isObjectIdLike && examCourseName) {
+                courseMatches = stuCourseName === examCourseName;
+            }
+            if (!courseMatches) return false;
+        }
+        if (examBatchId || examBatchName) {
+            const stuBatchId = String(student.batch?._id || student.batch || "");
+            const stuBatchName = String(student.batch?.batchName || student.Batch || "").trim().toLowerCase();
+            let batchMatches = false;
+            if (stuBatchId) {
+                batchMatches = Boolean(examBatchId && stuBatchId === examBatchId);
+            } else if (examBatchName) {
+                batchMatches = stuBatchName === examBatchName;
+            }
+            if (!batchMatches) return false;
+        }
+        return true;
+    };
+
+    const eligibleStudents = students.filter(matchesExamCourseAndBatch);
+
+    // Filter students: exclude those already graded for this exam
     const alreadyGradedStudentIds = new Set(
         marksList.map((m) => String(m.student?._id || m.student))
     );
 
-    const availableStudents = students.filter(
+    const availableStudents = eligibleStudents.filter(
         (s) => !alreadyGradedStudentIds.has(String(s._id))
     );
+
+    const editingRecord = editingMarksId
+        ? marksList.find((m) => String(m._id) === String(editingMarksId))
+        : null;
 
     const handleStartEdit = (marksItem) => {
         setEditingMarksId(marksItem._id);
@@ -317,11 +382,12 @@ export default function ExamMarksModal({ open, onClose, exam }) {
                                     >
                                         <option value="">-- Choose Student --</option>
                                         {editingMarksId ? (
-                                            students.map((s) => (
-                                                <option key={s._id} value={s._id}>
-                                                    {s.StudentName} {s.rollNumber ? `(Roll: ${s.rollNumber})` : ""}
-                                                </option>
-                                            ))
+                                            <option value={selectedStudent}>
+                                                {editingRecord?.studentName || editingRecord?.student?.StudentName || "Selected Student"}{" "}
+                                                {(editingRecord?.rollNumber || editingRecord?.student?.rollNumber)
+                                                    ? `(Roll: ${editingRecord?.rollNumber || editingRecord?.student?.rollNumber})`
+                                                    : ""}
+                                            </option>
                                         ) : availableStudents.length > 0 ? (
                                             availableStudents.map((s) => (
                                                 <option key={s._id} value={s._id}>
@@ -329,11 +395,11 @@ export default function ExamMarksModal({ open, onClose, exam }) {
                                                 </option>
                                             ))
                                         ) : (
-                                            students.map((s) => (
-                                                <option key={s._id} value={s._id}>
-                                                    {s.StudentName} {s.rollNumber ? `(Roll: ${s.rollNumber})` : ""}
-                                                </option>
-                                            ))
+                                            <option value="" disabled>
+                                                {eligibleStudents.length === 0
+                                                    ? "No eligible students in this exam's course & batch"
+                                                    : "All eligible students have been graded"}
+                                            </option>
                                         )}
                                     </select>
                                 </div>

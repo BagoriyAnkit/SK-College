@@ -7,6 +7,7 @@ const studentModel = require("../../model/admin/student");
 const {
   getNormalizedRole,
   sameId,
+  escapeRegex,
   resolveHodScope,
   hodOwnsExam,
   hodOwnsStudent,
@@ -603,6 +604,175 @@ const resolveStudent = async (studentIdOrKey) => {
 };
 
 /**
+ * Resolves normalized Course and Batch IDs/names for an Exam document.
+ */
+const resolveExamScopeContext = async (examDoc) => {
+  if (!examDoc) {
+    return { courseId: null, courseName: "", batchId: null, batchName: "" };
+  }
+
+  let courseId = examDoc.course?._id || examDoc.course || null;
+  let courseName = examDoc.course?.courseName || examDoc.courseName || "";
+  let batchId = examDoc.batch?._id || examDoc.batch || null;
+  let batchName = examDoc.batch?.batchName || examDoc.batchName || examDoc.ClassId || "";
+
+  if (courseId && !mongoose.Types.ObjectId.isValid(courseId)) {
+    courseId = null;
+  }
+  if (batchId && !mongoose.Types.ObjectId.isValid(batchId)) {
+    batchId = null;
+  }
+
+  if (courseId && !courseName) {
+    const courseDoc = await courseModel.findById(courseId).select("courseName").lean();
+    if (courseDoc?.courseName) courseName = courseDoc.courseName;
+  } else if (!courseId && courseName) {
+    const courseDoc = await courseModel
+      .findOne({ courseName: new RegExp(`^${escapeRegex(courseName.trim())}$`, "i") })
+      .select("_id courseName")
+      .lean();
+    if (courseDoc) {
+      courseId = courseDoc._id;
+      courseName = courseDoc.courseName;
+    }
+  }
+
+  if (batchId && !batchName) {
+    const batchDoc = await batchModel.findById(batchId).select("batchName").lean();
+    if (batchDoc?.batchName) batchName = batchDoc.batchName;
+  } else if (!batchId && batchName) {
+    const batchDoc = await batchModel
+      .findOne({ batchName: new RegExp(`^${escapeRegex(batchName.trim())}$`, "i") })
+      .select("_id batchName")
+      .lean();
+    if (batchDoc) {
+      batchId = batchDoc._id;
+      batchName = batchDoc.batchName;
+    }
+  }
+
+  return {
+    courseId: courseId ? new mongoose.Types.ObjectId(courseId) : null,
+    courseName: String(courseName || "").trim(),
+    batchId: batchId ? new mongoose.Types.ObjectId(batchId) : null,
+    batchName: String(batchName || "").trim(),
+  };
+};
+
+/**
+ * Builds a MongoDB query matching only students enrolled in the exam's Course and Batch.
+ */
+const buildEligibleStudentsFilterForExam = ({ courseId, courseName, batchId, batchName }) => {
+  if (!courseId && !courseName && !batchId && !batchName) {
+    return { _id: null };
+  }
+
+  const andConditions = [{ status: { $ne: "Deleted" } }];
+
+  if (courseId || courseName) {
+    const courseOr = [];
+    if (courseId) {
+      courseOr.push({ course: courseId });
+      courseOr.push({ course: null, Course: String(courseId) });
+    }
+    if (courseName) {
+      const nameRegex = new RegExp(`^${escapeRegex(courseName)}$`, "i");
+      if (courseId) {
+        courseOr.push({ course: null, Course: nameRegex });
+      } else {
+        courseOr.push({ Course: nameRegex });
+      }
+    }
+    andConditions.push({ $or: courseOr });
+  }
+
+  if (batchId || batchName) {
+    const batchOr = [];
+    if (batchId) {
+      batchOr.push({ batch: batchId });
+    }
+    if (batchName) {
+      const batchRegex = new RegExp(`^${escapeRegex(batchName)}$`, "i");
+      if (batchId) {
+        batchOr.push({ batch: null, Batch: batchRegex });
+      } else {
+        batchOr.push({ Batch: batchRegex });
+      }
+    }
+    andConditions.push({ $or: batchOr });
+  }
+
+  return { $and: andConditions };
+};
+
+/**
+ * Validates that a Student document belongs to the Exam's assigned Course and Batch.
+ */
+const studentBelongsToExam = (examContext, studentDoc) => {
+  if (!examContext || !studentDoc) return false;
+  const { courseId, courseName, batchId, batchName } = examContext;
+
+  if (!courseId && !courseName && !batchId && !batchName) {
+    return false;
+  }
+
+  if (courseId || courseName) {
+    let courseMatches = false;
+    if (studentDoc.course) {
+      courseMatches = Boolean(courseId && sameId(studentDoc.course, courseId));
+    } else {
+      const rawCourse = String(studentDoc.Course || "").trim();
+      if (mongoose.Types.ObjectId.isValid(rawCourse)) {
+        courseMatches = Boolean(courseId && String(courseId) === rawCourse);
+      } else if (courseName) {
+        courseMatches = rawCourse.toLowerCase() === courseName.toLowerCase();
+      }
+    }
+    if (!courseMatches) return false;
+  }
+
+  if (batchId || batchName) {
+    let batchMatches = false;
+    if (studentDoc.batch) {
+      batchMatches = Boolean(batchId && sameId(studentDoc.batch, batchId));
+    } else if (batchName) {
+      const rawBatch = String(studentDoc.Batch || "").trim();
+      batchMatches = rawBatch.toLowerCase() === batchName.toLowerCase();
+    }
+    if (!batchMatches) return false;
+  }
+
+  return true;
+};
+
+/**
+ * Fetches eligible students for an exam while preserving HOD/Teacher RBAC scope.
+ */
+const fetchEligibleStudentsForExam = async (examDoc, req) => {
+  const examContext = await resolveExamScopeContext(examDoc);
+  const eligibleFilter = buildEligibleStudentsFilterForExam(examContext);
+
+  let students = await studentModel
+    .find(eligibleFilter)
+    .populate("course", "courseName courseCode")
+    .populate("batch", "batchName session")
+    .select("StudentName rollNumber RollNumber email Phonenumber Course course batch Batch status")
+    .sort({ rollNumber: 1, StudentName: 1 })
+    .lean();
+
+  const role = getNormalizedRole(req);
+  if (role === "hod") {
+    const scope = await resolveHodScope(req.user);
+    students = students.filter((s) => hodOwnsStudent(scope, s));
+  } else if (role === "teacher") {
+    const scope = await resolveTeacherScope(req.user);
+    students = students.filter((s) => teacherOwnsStudent(scope, s));
+  }
+
+  return { examContext, students };
+};
+
+/**
  * 6. Add / Enter Student Marks
  * - Validates obtained marks >= 0 and <= maxMarks
  * - Prevents duplicate marks entries for same student and exam
@@ -674,6 +844,13 @@ const addMarks = async (req, res) => {
     }
 
     const role = getNormalizedRole(req);
+    if (role !== "admin" && role !== "hod" && role !== "teacher") {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access denied: Insufficient role permissions",
+      });
+    }
     if (role === "hod") {
       const scope = await resolveHodScope(req.user);
       if (!hodOwnsExam(scope, examDoc) || !hodOwnsStudent(scope, studentDoc)) {
@@ -692,6 +869,16 @@ const addMarks = async (req, res) => {
           message: "Access denied: You can only enter marks for exams and students in your assigned classes",
         });
       }
+    }
+
+    // Enforce that the student belongs to the exam's assigned Course and Batch
+    const examContext = await resolveExamScopeContext(examDoc);
+    if (!studentBelongsToExam(examContext, studentDoc)) {
+      return res.status(400).json({
+        status: false,
+        statusCode: 400,
+        message: "Selected student does not belong to this exam's assigned course and batch",
+      });
     }
 
     // 5. Prevent duplicate marks entries for the same student and exam
@@ -716,10 +903,10 @@ const addMarks = async (req, res) => {
       student: studentDoc._id,
       studentName: studentDoc.StudentName || "Student",
       rollNumber: studentDoc.rollNumber || studentDoc.RollNumber || "",
-      course: examDoc.course || studentDoc.course || null,
-      courseName: examDoc.courseName || studentDoc.Course || "",
-      batch: examDoc.batch || studentDoc.batch || null,
-      batchName: examDoc.batchName || "",
+      course: examContext.courseId || examDoc.course || studentDoc.course || null,
+      courseName: examContext.courseName || examDoc.courseName || studentDoc.Course || "",
+      batch: examContext.batchId || examDoc.batch || studentDoc.batch || null,
+      batchName: examContext.batchName || examDoc.batchName || "",
       subject: examDoc.subject || "General Subject",
       marksObtained,
       maxMarks,
@@ -778,10 +965,18 @@ const updateMarks = async (req, res) => {
     const studentDoc = await studentModel.findById(markDoc.student);
 
     const role = getNormalizedRole(req);
+    if (role !== "admin" && role !== "hod" && role !== "teacher") {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access denied: Insufficient role permissions",
+      });
+    }
     if (role === "hod") {
       const scope = await resolveHodScope(req.user);
-      const ownsTarget = (examDoc && hodOwnsExam(scope, examDoc)) || (studentDoc && hodOwnsStudent(scope, studentDoc));
-      if (!ownsTarget) {
+      const ownsExam = !examDoc || hodOwnsExam(scope, examDoc);
+      const ownsStudent = !studentDoc || hodOwnsStudent(scope, studentDoc);
+      if (!ownsExam || !ownsStudent || (!examDoc && !studentDoc)) {
         return res.status(403).json({
           status: false,
           statusCode: 403,
@@ -795,6 +990,26 @@ const updateMarks = async (req, res) => {
           status: false,
           statusCode: 403,
           message: "Access denied: Marks record is not in your assigned classes",
+        });
+      }
+    }
+
+    const requestedStudent = req.body.student || req.body.studentId;
+    if (requestedStudent && !sameId(requestedStudent, markDoc.student)) {
+      return res.status(400).json({
+        status: false,
+        statusCode: 400,
+        message: "Cannot reassign student on an existing marks record",
+      });
+    }
+
+    if (examDoc && studentDoc) {
+      const examContext = await resolveExamScopeContext(examDoc);
+      if (!studentBelongsToExam(examContext, studentDoc)) {
+        return res.status(400).json({
+          status: false,
+          statusCode: 400,
+          message: "Selected student does not belong to this exam's assigned course and batch",
         });
       }
     }
@@ -892,6 +1107,13 @@ const getExamMarks = async (req, res) => {
     }
 
     const role = getNormalizedRole(req);
+    if (role !== "admin" && role !== "hod" && role !== "teacher") {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access denied: Insufficient role permissions",
+      });
+    }
     if (role === "hod") {
       const scope = await resolveHodScope(req.user);
       if (!hodOwnsExam(scope, examDoc)) {
@@ -926,35 +1148,22 @@ const getExamMarks = async (req, res) => {
         ? Number((marksList.reduce((acc, m) => acc + m.percentage, 0) / totalStudents).toFixed(2))
         : 0;
 
-    // Detect students in the batch with missing / pending marks
-    let pendingStudents = [];
-    if (examDoc.batch) {
-      const gradedStudentIds = new Set(
-        marksList.map((m) => (m.student?._id || m.student)?.toString()).filter(Boolean)
-      );
+    // Fetch only students belonging to this exam's assigned Course and Batch
+    const { students: eligibleStudents } = await fetchEligibleStudentsForExam(examDoc, req);
 
-      const batchStudents = await studentModel
-        .find({
-          $or: [
-            { batch: examDoc.batch },
-            { Batch: examDoc.batchName }
-          ],
-          status: { $ne: "Deleted" }
-        })
-        .select("StudentName rollNumber RollNumber email Phonenumber")
-        .sort({ rollNumber: 1, StudentName: 1 })
-        .lean();
+    const gradedStudentIds = new Set(
+      marksList.map((m) => (m.student?._id || m.student)?.toString()).filter(Boolean)
+    );
 
-      pendingStudents = batchStudents
-        .filter((s) => !gradedStudentIds.has(s._id.toString()))
-        .map((s) => ({
-          _id: s._id,
-          name: s.StudentName,
-          rollNumber: s.rollNumber || s.RollNumber || "N/A",
-          email: s.email,
-          status: "Pending Marks"
-        }));
-    }
+    const pendingStudents = eligibleStudents
+      .filter((s) => !gradedStudentIds.has(s._id.toString()))
+      .map((s) => ({
+        _id: s._id,
+        name: s.StudentName,
+        rollNumber: s.rollNumber || s.RollNumber || "N/A",
+        email: s.email,
+        status: "Pending Marks"
+      }));
 
     return res.status(200).json({
       status: true,
@@ -962,6 +1171,7 @@ const getExamMarks = async (req, res) => {
       message: "Exam marks fetched successfully",
       exam: examDoc,
       data: marksList,
+      eligibleStudents,
       summary: {
         totalStudents,
         passed,
@@ -983,6 +1193,81 @@ const getExamMarks = async (req, res) => {
 };
 
 /**
+ * 8b. Get Eligible Students for a specific Exam (Course + Batch filtered)
+ */
+const getExamEligibleStudents = async (req, res) => {
+  try {
+    const examId = req.params.id || req.params.examId;
+    if (!examId || !mongoose.Types.ObjectId.isValid(examId)) {
+      return res.status(400).json({
+        status: false,
+        statusCode: 400,
+        message: "Valid Exam ID is required"
+      });
+    }
+
+    const examDoc = await examModel
+      .findById(examId)
+      .populate("course", "courseName courseCode duration")
+      .populate("batch", "batchName session strength");
+
+    if (!examDoc) {
+      return res.status(404).json({
+        status: false,
+        statusCode: 404,
+        message: "Exam not found"
+      });
+    }
+
+    const role = getNormalizedRole(req);
+    if (role !== "admin" && role !== "hod" && role !== "teacher") {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access denied: Insufficient role permissions",
+      });
+    }
+    if (role === "hod") {
+      const scope = await resolveHodScope(req.user);
+      if (!hodOwnsExam(scope, examDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam belongs to another department",
+        });
+      }
+    } else if (role === "teacher") {
+      const scope = await resolveTeacherScope(req.user);
+      if (!teacherOwnsExam(scope, examDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Exam is not in your assigned classes",
+        });
+      }
+    }
+
+    const { students } = await fetchEligibleStudentsForExam(examDoc, req);
+
+    return res.status(200).json({
+      status: true,
+      statusCode: 200,
+      message: "Eligible students fetched successfully",
+      exam: examDoc,
+      data: students,
+      totalStudents: students.length
+    });
+  } catch (error) {
+    console.error("GET EXAM ELIGIBLE STUDENTS ERROR:", error);
+    return res.status(500).json({
+      status: false,
+      statusCode: 500,
+      message: error.message || "Error fetching eligible students"
+    });
+  }
+};
+
+/**
  * 9. Delete Marks Record
  */
 const deleteMarks = async (req, res) => {
@@ -999,28 +1284,25 @@ const deleteMarks = async (req, res) => {
     }
 
     const role = getNormalizedRole(req);
-    if (role === "hod" || role === "teacher") {
+    if (role !== "admin" && role !== "hod") {
+      return res.status(403).json({
+        status: false,
+        statusCode: 403,
+        message: "Access denied: Insufficient role permissions to delete marks",
+      });
+    }
+    if (role === "hod") {
       const examDoc = await examModel.findById(markDoc.exam);
       const studentDoc = await studentModel.findById(markDoc.student);
-      if (role === "hod") {
-        const scope = await resolveHodScope(req.user);
-        const ownsTarget = (examDoc && hodOwnsExam(scope, examDoc)) || (studentDoc && hodOwnsStudent(scope, studentDoc));
-        if (!ownsTarget) {
-          return res.status(403).json({
-            status: false,
-            statusCode: 403,
-            message: "Access denied: Marks record belongs to another department",
-          });
-        }
-      } else {
-        const scope = await resolveTeacherScope(req.user);
-        if (!examDoc || !teacherOwnsExam(scope, examDoc) || (studentDoc && !teacherOwnsStudent(scope, studentDoc))) {
-          return res.status(403).json({
-            status: false,
-            statusCode: 403,
-            message: "Access denied: Marks record is not in your assigned classes",
-          });
-        }
+      const scope = await resolveHodScope(req.user);
+      const ownsExam = !examDoc || hodOwnsExam(scope, examDoc);
+      const ownsStudent = !studentDoc || hodOwnsStudent(scope, studentDoc);
+      if (!ownsExam || !ownsStudent || (!examDoc && !studentDoc)) {
+        return res.status(403).json({
+          status: false,
+          statusCode: 403,
+          message: "Access denied: Marks record belongs to another department",
+        });
       }
     }
 
@@ -1500,9 +1782,13 @@ module.exports = {
   addMarks,
   updateMarks,
   getExamMarks,
+  getExamEligibleStudents,
   deleteMarks,
   getStudentMarks,
   getStudentMarksheet,
   getBatchResults,
-  calculateAggregateResult
+  calculateAggregateResult,
+  resolveExamScopeContext,
+  buildEligibleStudentsFilterForExam,
+  studentBelongsToExam
 };

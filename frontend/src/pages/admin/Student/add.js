@@ -4,18 +4,31 @@ import Swal from "sweetalert2";
 import { ArrowLeft, User, BookOpen, Users, Check, AlertCircle } from "lucide-react";
 import { AddStudent } from "../../../Service/admin/collage";
 import { ViewAllBatch } from "../../../Service/admin/Batch";
+import { ViewAllCourse } from "../../../Service/admin/Course";
 import { ViewAllDepartment } from "../../../Service/admin/Department";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
 export default function Add() {
   const navigate = useNavigate();
+  const [courses, setCourses] = useState([]);
   const [batches, setBatches] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const loadMetadata = async () => {
+      try {
+        const courseRes = await ViewAllCourse(1, 100);
+        const courseList = Array.isArray(courseRes?.data)
+          ? courseRes.data
+          : Array.isArray(courseRes)
+          ? courseRes
+          : [];
+        setCourses(courseList.filter((c) => !c.status || c.status === "Active"));
+      } catch (err) {
+        console.log("Error loading courses:", err);
+      }
       try {
         const batchRes = await ViewAllBatch(1, 100);
         setBatches(batchRes?.data || []);
@@ -55,7 +68,7 @@ export default function Add() {
         .required("Phone Number is required"),
       email: Yup.string().email("Invalid Email address").required("Email is required"),
       address: Yup.string().required("Address is required"),
-      Course: Yup.string().required("Course name is required"),
+      Course: Yup.string().required("Course is required"),
       dob: Yup.date()
         .max(new Date(), "Future date is not allowed")
         .required("Date of Birth is required"),
@@ -154,17 +167,22 @@ export default function Add() {
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Course <span className="text-red-500">*</span>
               </label>
-              <input
-                type="text"
+              <select
                 name="Course"
-                placeholder="e.g. B.Tech Computer Science"
                 value={formik.values.Course}
                 onChange={formik.handleChange}
                 onBlur={formik.handleBlur}
-                className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-slate-900 transition ${
+                className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-slate-900 transition bg-white ${
                   formik.touched.Course && formik.errors.Course ? "border-red-400 bg-red-50/20" : "border-slate-300"
                 }`}
-              />
+              >
+                <option value="">Select Course</option>
+                {courses.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.courseName}
+                  </option>
+                ))}
+              </select>
               {formik.touched.Course && formik.errors.Course && (
                 <p className="flex items-center gap-1 text-xs text-red-600 mt-1">
                   <AlertCircle className="w-3.5 h-3.5" />
